@@ -11,7 +11,6 @@ import {
   MapPin,
   CheckCircle2,
   AlertCircle,
-  History,
   RefreshCw,
   ScanSearch,
   LayoutGrid,
@@ -749,7 +748,7 @@ export function HunterWorkspace({
                     { value: "ALL", label: "Todas las campañas" },
                     ...campaigns.map((c) => ({
                       value: c.id,
-                      label: c.name,
+                      label: `${c.name} · ${c.total_saved}`,
                     })),
                   ]}
                 />
@@ -1091,37 +1090,6 @@ export function HunterWorkspace({
             </div>
           )}
         </section>
-
-        {/* Historial compacto de campañas */}
-        {campaigns.length > 0 && (
-          <section className="rounded-lg border border-[#D6C3A8] bg-[#F7F0E4] px-4 py-3">
-            <div className="mb-2 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#6B5649]">
-              <History className="h-3.5 w-3.5 text-[#FF5A4E]" />
-              Campañas Recientes
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {campaigns.slice(0, 6).map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() =>
-                    setCampaignFilter((curr) => (curr === c.id ? "ALL" : c.id))
-                  }
-                  className={`inline-flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs transition ${
-                    campaignFilter === c.id
-                      ? "border-[#FF5A4E] bg-[#FF5A4E]/10 font-semibold text-[#2A1E17]"
-                      : "border-[#D6C3A8] bg-[#EFE4D2]/60 text-[#2A1E17] hover:border-[#2A1E17]/40"
-                  }`}
-                >
-                  <span>{c.name}</span>
-                  <span className="font-mono text-[11px] font-bold text-[#FF5A4E]">
-                    +{c.total_saved}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )}
       </main>
 
       {/* Footer Minimalista tipo Status Bar SaaS */}

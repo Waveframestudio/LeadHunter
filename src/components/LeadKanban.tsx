@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Mail, MessageCircle, Star, GripVertical } from "lucide-react";
+import { Mail, MessageCircle, Star, ArrowUpRight } from "lucide-react";
 import type { CrmStatus, Lead } from "@/types/lead";
 import { CRM_STAGES, WEBSITE_STATUS_META } from "@/lib/crm/constants";
-import { CustomSelect } from "./CustomSelect";
 
 interface Props {
   leads: Lead[];
@@ -47,6 +46,7 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
         {CRM_STAGES.map((stage) => {
           const stageLeads = leads.filter((l) => l.crm_status === stage.key);
           const isDropTarget = dragOverStage === stage.key;
+          const isDraggingAny = Boolean(draggedLeadId);
 
           return (
             <div
@@ -57,7 +57,7 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
               className={`flex min-w-0 flex-col overflow-hidden rounded-lg border transition ${
                 isDropTarget
                   ? "border-[#FF5A4E] bg-[#FF5A4E]/10"
-                  : "border-[#D6C3A8] bg-[#EFE4D2]/75"
+                  : "border-[#D6C3A8] bg-[#EFE4D2]/70"
               }`}
             >
               {/* Column header (30% Espresso Bark) */}
@@ -70,7 +70,7 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                     {stage.label}
                   </h3>
                 </div>
-                <span className="shrink-0 rounded bg-[#3D2C22] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#EFE4D2]">
+                <span className="shrink-0 rounded bg-[#3D2C22] px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#EFE4D2]">
                   {stageLeads.length}
                 </span>
               </div>
@@ -78,12 +78,21 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
               {/* Cards */}
               <div className="flex min-h-[300px] flex-1 flex-col gap-2 p-2">
                 {stageLeads.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-md border border-dashed border-[#D6C3A8] p-3 text-center text-[11px] text-[#6B5649]/80">
-                    Soltá acá
+                  <div
+                    className={`flex flex-1 items-center justify-center rounded-md p-3 text-center text-[11px] transition ${
+                      isDraggingAny
+                        ? isDropTarget
+                          ? "border border-dashed border-[#FF5A4E] bg-[#FF5A4E]/5 font-medium text-[#FF5A4E]"
+                          : "border border-dashed border-[#D6C3A8] text-[#6B5649]"
+                        : "text-[#6B5649]/35"
+                    }`}
+                  >
+                    {isDraggingAny ? "Soltá acá" : "Sin prospectos"}
                   </div>
                 ) : (
                   stageLeads.map((lead) => {
                     const webMeta = WEBSITE_STATUS_META[lead.website_status];
+                    const isHotScore = lead.lead_score >= 80;
                     return (
                       <div
                         key={lead.id}
@@ -94,36 +103,30 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                           setDragOverStage(null);
                         }}
                         onClick={() => onSelectLead(lead)}
-                        className={`group cursor-pointer rounded-md border border-[#D6C3A8] bg-[#F7F0E4] p-2.5 shadow-2xs transition hover:border-[#2A1E17]/45 ${
+                        className={`group cursor-grab rounded-md border border-[#D6C3A8] bg-[#F7F0E4] p-2.5 transition hover:border-[#2A1E17]/40 hover:shadow-xs active:cursor-grabbing ${
                           draggedLeadId === lead.id ? "opacity-40" : ""
                         }`}
                       >
-                        <div className="flex items-start justify-between gap-1.5">
+                        <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-bold text-[#2A1E17] group-hover:text-[#FF5A4E]">
+                            <p className="truncate text-xs font-bold text-[#2A1E17] transition group-hover:text-[#000000]">
                               {lead.business_name}
                             </p>
-                            <p className="truncate text-[10px] text-[#6B5649]">
+                            <p className="mt-0.5 truncate text-[10px] text-[#6B5649]">
                               {lead.niche} · {lead.city}
                             </p>
                           </div>
-                          <div className="flex shrink-0 items-center gap-0.5">
-                            <span
-                              className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums ${
-                                lead.lead_score >= 75
-                                  ? "bg-[#FF5A4E] text-white"
-                                  : lead.lead_score >= 50
-                                    ? "bg-[#2A1E17] text-[#EFE4D2]"
-                                    : "bg-[#E4D4BC] text-[#2A1E17]"
-                              }`}
-                            >
-                              {lead.lead_score}
-                            </span>
-                            <GripVertical className="h-3 w-3 text-[#6B5649]/50" />
-                          </div>
+                          <span
+                            title={`Score ${lead.lead_score}/100`}
+                            className={`shrink-0 font-mono text-xs font-bold tabular-nums leading-none ${
+                              isHotScore ? "text-[#FF5A4E]" : "text-[#2A1E17]"
+                            }`}
+                          >
+                            {lead.lead_score}
+                          </span>
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[10px]">
                           <span
                             className={`inline-flex items-center gap-1.5 font-semibold ${webMeta.textClass}`}
                           >
@@ -140,13 +143,13 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                           )}
                         </div>
 
-                        <div className="mt-2 flex items-center justify-between gap-1 border-t border-[#D6C3A8]/70 pt-1.5 text-[10px]">
-                          <div className="flex items-center gap-1.5">
+                        <div className="mt-2.5 flex items-center justify-between border-t border-[#D6C3A8]/65 pt-2 text-[10px]">
+                          <div className="flex items-center gap-2">
                             <span
                               className={
                                 lead.has_whatsapp
                                   ? "text-emerald-700"
-                                  : "text-[#B8A48E]"
+                                  : "text-[#B8A48E]/70"
                               }
                               title={
                                 lead.normalized_phone
@@ -154,32 +157,24 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                                   : "Sin WhatsApp"
                               }
                             >
-                              <MessageCircle className="h-3 w-3" />
+                              <MessageCircle className="h-3.5 w-3.5" />
                             </span>
                             <span
                               className={
-                                lead.email ? "text-[#2A1E17]" : "text-[#B8A48E]"
+                                lead.email
+                                  ? "text-[#2A1E17]"
+                                  : "text-[#B8A48E]/70"
                               }
-                              title={lead.email || "Sin Email"}
+                              title={lead.email || "Sin correo"}
                             >
-                              <Mail className="h-3 w-3" />
+                              <Mail className="h-3.5 w-3.5" />
                             </span>
                           </div>
 
-                          <CustomSelect
-                            value={lead.crm_status}
-                            onChange={(val) =>
-                              onChangeStatus(lead.id, val as CrmStatus)
-                            }
-                            options={CRM_STAGES.map((s) => ({
-                              value: s.key,
-                              label: s.label,
-                              dotClass: s.dotClass,
-                            }))}
-                            align="right"
-                            ariaLabel="Cambiar etapa CRM"
-                            className="w-[104px]"
-                          />
+                          <span className="inline-flex items-center gap-0.5 font-semibold text-[#FF5A4E] opacity-0 transition group-hover:opacity-100">
+                            Contactar
+                            <ArrowUpRight className="h-3 w-3" />
+                          </span>
                         </div>
                       </div>
                     );
