@@ -19,44 +19,25 @@ import {
   ShieldCheck,
   Smartphone,
   ScanSearch,
+  LayoutGrid,
+  Table2,
+  SlidersHorizontal,
 } from "lucide-react";
-import type { Campaign, Lead, WebsiteStatus } from "@/types/lead";
+import type { Campaign, CrmStatus, Lead } from "@/types/lead";
+import { CRM_STAGES, WEBSITE_STATUS_META } from "@/lib/crm/constants";
+import { LeadKanban } from "./LeadKanban";
+import { LeadDetailDrawer } from "./LeadDetailDrawer";
 
 interface Props {
   hasGooglePlacesKey: boolean;
   defaultCountryCode: string;
 }
 
-const WEBSITE_STATUS_META: Record<
-  WebsiteStatus,
-  { label: string; badgeClass: string }
-> = {
-  NO_WEBSITE: {
-    label: "Sin Web",
-    badgeClass: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  },
-  SOCIAL_ONLY: {
-    label: "Solo Redes",
-    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  },
-  BROKEN_OR_OUTDATED: {
-    label: "Web Deficiente",
-    badgeClass: "bg-orange-500/15 text-orange-300 border-orange-500/30",
-  },
-  PENDING: {
-    label: "Por Auditar",
-    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
-  },
-  VALID_WEBSITE: {
-    label: "Web OK",
-    badgeClass: "bg-zinc-700/40 text-zinc-400 border-zinc-700",
-  },
-};
-
 export function HunterWorkspace({
   hasGooglePlacesKey,
   defaultCountryCode,
 }: Props) {
+  // Hunter form state
   const [niche, setNiche] = useState("Odontólogos");
   const [city, setCity] = useState("Córdoba");
   const [countryCode, setCountryCode] = useState(defaultCountryCode);
@@ -65,6 +46,7 @@ export function HunterWorkspace({
     hasGooglePlacesKey ? "auto" : "demo"
   );
 
+  // Loading & status state
   const [isHunting, setIsHunting] = useState(false);
   const [isBatchAuditing, setIsBatchAuditing] = useState(false);
   const [auditingLeadId, setAuditingLeadId] = useState<string | null>(null);
@@ -72,9 +54,18 @@ export function HunterWorkspace({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
+  // Data state
   const [leads, setLeads] = useState<Lead[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+
+  // View & Filters state
+  const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
   const [websiteFilter, setWebsiteFilter] = useState<string>("ALL");
+  const [crmFilter, setCrmFilter] = useState<string>("ALL");
+  const [campaignFilter, setCampaignFilter] = useState<string>("ALL");
+  const [minScore, setMinScore] = useState<string>("0");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [onlyWithEmail, setOnlyWithEmail] = useState(false);
   const [onlyWithWhatsApp, setOnlyWithWhatsApp] = useState(false);
 
@@ -82,9 +73,11 @@ export function HunterWorkspace({
     setIsLoadingData(true);
     try {
       const params = new URLSearchParams();
-      if (websiteFilter !== "ALL") {
-        params.set("websiteStatus", websiteFilter);
-      }
+      if (websiteFilter !== "ALL") params.set("websiteStatus", websiteFilter);
+      if (crmFilter !== "ALL") params.set("crmStatus", crmFilter);
+      if (campaignFilter !== "ALL") params.set("campaignId", campaignFilter);
+      if (minScore !== "0") params.set("minScore", minScore);
+      if (searchQuery.trim()) params.set("search", searchQuery.trim());
       if (onlyWithEmail) params.set("hasEmail", "true");
       if (onlyWithWhatsApp) params.set("hasWhatsApp", "true");
 
@@ -103,10 +96,21 @@ export function HunterWorkspace({
     } finally {
       setIsLoadingData(false);
     }
-  }, [websiteFilter, onlyWithEmail, onlyWithWhatsApp]);
+  }, [
+    websiteFilter,
+    crmFilter,
+    campaignFilter,
+    minScore,
+    searchQuery,
+    onlyWithEmail,
+    onlyWithWhatsApp,
+  ]);
 
   useEffect(() => {
-    fetchWorkspaceData();
+    const timer = setTimeout(() => {
+      fetchWorkspaceData();
+    }, 200);
+    return () => clearTimeout(timer);
   }, [fetchWorkspaceData]);
 
   async function handleHunt(e: React.FormEvent) {
@@ -186,14 +190,57 @@ export function HunterWorkspace({
         setErrorMsg(data.error || "Error al auditar el lead.");
         return;
       }
-      setLeads((prev) =>
-        prev.map((l) => (l.id === leadId ? (data.lead as Lead) : l))
-      );
+      const updated = data.lead as Lead;
+      setLeads((prev) => prev.map((l) => (l.id === leadId ? updated : l)));
+      if (selectedLead?.id === leadId) setSelectedLead(updated);
     } catch {
       setErrorMsg("Error de red al auditar el lead.");
     } finally {
       setAuditingLeadId(null);
     }
+  }
+
+  async function handleChangeCrmStatus(leadId: string, newStatus: CrmStatus) {
+    // Actualización optimista
+    const previous = leads;
+    setLeads((prev) =>
+      prev.map((l) => (l.id === leadId ? { ...l, crm_status: newStatus } : l))
+    );
+    if (selectedLead?.id === leadId) {
+      setSelectedLead((prev) => (prev ? { ...prev, crm_status: newStatus } : null));
+    }
+
+    try {
+      const res = await fetch(`/api/leads/${leadId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ crm_status: newStatus }),
+      });
+      if (!res.ok) {
+        setLeads(previous);
+        setErrorMsg("No se pudo actualizar la etapa del lead.");
+        return;
+      }
+      const data = await res.json();
+      if (data.lead) {
+        setLeads((prev) =>
+          prev.map((l) => (l.id === leadId ? (data.lead as Lead) : l))
+        );
+      }
+    } catch {
+      setLeads(previous);
+      setErrorMsg("Error de red actualizando etapa.");
+    }
+  }
+
+  function handleLeadUpdated(updated: Lead) {
+    setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
+    setSelectedLead(updated);
+  }
+
+  function handleLeadDeleted(leadId: string) {
+    setLeads((prev) => prev.filter((l) => l.id !== leadId));
+    setSelectedLead(null);
   }
 
   const opportunityCount = leads.filter(
@@ -204,11 +251,12 @@ export function HunterWorkspace({
   ).length;
   const whatsappCount = leads.filter((l) => l.has_whatsapp).length;
   const emailCount = leads.filter((l) => Boolean(l.email)).length;
+  const wonCount = leads.filter((l) => l.crm_status === "WON").length;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       {/* Top Navbar */}
-      <header className="border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-500/30">
@@ -219,13 +267,13 @@ export function HunterWorkspace({
                 LeadHunter
               </h1>
               <p className="text-xs text-zinc-400">
-                Prospección y auditoría para agencia web
+                Prospección, Auditoría y Mini-CRM para Agencia Web
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3 text-xs">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-400">
+            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-400 sm:inline-flex">
               <CheckCircle2 className="h-3.5 w-3.5" />
               Supabase Conectado
             </span>
@@ -245,9 +293,9 @@ export function HunterWorkspace({
 
       <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
         {/* KPIs rápidos */}
-        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-            <p className="text-xs font-medium text-zinc-400">Total Leads</p>
+            <p className="text-xs font-medium text-zinc-400">Leads Visibles</p>
             <p className="mt-1 text-2xl font-bold text-white">{leads.length}</p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
@@ -265,6 +313,10 @@ export function HunterWorkspace({
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
             <p className="text-xs font-medium text-zinc-400">Emails Extraídos</p>
             <p className="mt-1 text-2xl font-bold text-violet-400">{emailCount}</p>
+          </div>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+            <p className="text-xs font-medium text-zinc-400">Clientes Ganados</p>
+            <p className="mt-1 text-2xl font-bold text-green-400">{wonCount}</p>
           </div>
         </section>
 
@@ -427,66 +479,150 @@ export function HunterWorkspace({
           )}
         </section>
 
-        {/* Filtros + Tabla de Leads */}
+        {/* Contenedor Principal: Filtros + Vista Tabla / Kanban */}
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/50">
+          {/* Barra superior de vista y búsqueda */}
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                { key: "ALL", label: "Todos" },
-                { key: "OPPORTUNITY", label: "Oportunidades (Sin Web / Redes / Rota)" },
-                { key: "NO_WEBSITE", label: "Sin Web (0%)" },
-                { key: "SOCIAL_ONLY", label: "Solo Redes" },
-                { key: "BROKEN_OR_OUTDATED", label: "Web Deficiente" },
-              ].map((f) => (
-                <button
-                  key={f.key}
-                  onClick={() => setWebsiteFilter(f.key)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                    websiteFilter === f.key
-                      ? "bg-emerald-500 text-zinc-950"
-                      : "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-800"
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
-
-              <span className="mx-1 h-4 w-px bg-zinc-800" />
-
+            <div className="flex items-center gap-1 rounded-lg border border-zinc-800 bg-zinc-950 p-1">
               <button
-                onClick={() => setOnlyWithWhatsApp((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                  onlyWithWhatsApp
-                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                    : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                type="button"
+                onClick={() => setViewMode("table")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  viewMode === "table"
+                    ? "bg-zinc-800 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <MessageCircle className="h-3.5 w-3.5" />
-                Con WhatsApp
+                <Table2 className="h-3.5 w-3.5" />
+                Tabla
               </button>
-
               <button
-                onClick={() => setOnlyWithEmail((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                  onlyWithEmail
-                    ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
-                    : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                type="button"
+                onClick={() => setViewMode("kanban")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  viewMode === "kanban"
+                    ? "bg-zinc-800 text-white"
+                    : "text-zinc-400 hover:text-zinc-200"
                 }`}
               >
-                <Mail className="h-3.5 w-3.5" />
-                Con Email
+                <LayoutGrid className="h-3.5 w-3.5" />
+                Pipeline Kanban
               </button>
             </div>
 
+            {/* Filtros avanzados */}
+            <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
+              <div className="relative min-w-[200px] flex-1 sm:max-w-xs">
+                <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-500" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Buscar negocio, rubro o ciudad..."
+                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 py-1.5 pl-8 pr-3 text-xs text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+                />
+              </div>
+
+              <select
+                value={minScore}
+                onChange={(e) => setMinScore(e.target.value)}
+                className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="0">Score: Todos</option>
+                <option value="50">Score ≥ 50</option>
+                <option value="70">Score ≥ 70 (Hot)</option>
+                <option value="85">Score ≥ 85 (Top)</option>
+              </select>
+
+              <select
+                value={crmFilter}
+                onChange={(e) => setCrmFilter(e.target.value)}
+                className="rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+              >
+                <option value="ALL">CRM: Todas las etapas</option>
+                {CRM_STAGES.map((s) => (
+                  <option key={s.key} value={s.key}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+
+              {campaigns.length > 0 && (
+                <select
+                  value={campaignFilter}
+                  onChange={(e) => setCampaignFilter(e.target.value)}
+                  className="max-w-[180px] rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+                >
+                  <option value="ALL">Todas las campañas</option>
+                  {campaigns.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <button
+                onClick={fetchWorkspaceData}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Actualizar
+              </button>
+            </div>
+          </div>
+
+          {/* Chips rápidos de presencia web y contacto */}
+          <div className="flex flex-wrap items-center gap-2 border-b border-zinc-800/70 bg-zinc-950/30 px-4 py-2.5">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-zinc-500" />
+            {[
+              { key: "ALL", label: "Todos" },
+              { key: "OPPORTUNITY", label: "Oportunidades (Sin Web / Redes / Rota)" },
+              { key: "NO_WEBSITE", label: "Sin Web (0%)" },
+              { key: "SOCIAL_ONLY", label: "Solo Redes" },
+              { key: "BROKEN_OR_OUTDATED", label: "Web Deficiente" },
+            ].map((f) => (
+              <button
+                key={f.key}
+                onClick={() => setWebsiteFilter(f.key)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                  websiteFilter === f.key
+                    ? "bg-emerald-500 text-zinc-950"
+                    : "bg-zinc-800/80 text-zinc-300 hover:bg-zinc-800"
+                }`}
+              >
+                {f.label}
+              </button>
+            ))}
+
+            <span className="mx-1 h-4 w-px bg-zinc-800" />
+
             <button
-              onClick={fetchWorkspaceData}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 px-3 py-1.5 text-xs text-zinc-300 hover:bg-zinc-800"
+              onClick={() => setOnlyWithWhatsApp((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                onlyWithWhatsApp
+                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+              }`}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Actualizar
+              <MessageCircle className="h-3.5 w-3.5" />
+              Con WhatsApp
+            </button>
+
+            <button
+              onClick={() => setOnlyWithEmail((v) => !v)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                onlyWithEmail
+                  ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
+                  : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5" />
+              Con Email
             </button>
           </div>
 
+          {/* Contenido: Tabla o Kanban */}
           {isLoadingData ? (
             <div className="flex items-center justify-center py-16 text-sm text-zinc-400">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -495,12 +631,18 @@ export function HunterWorkspace({
           ) : leads.length === 0 ? (
             <div className="py-16 text-center">
               <p className="text-sm font-medium text-zinc-300">
-                Todavía no hay leads para este filtro.
+                No se encontraron leads con estos filtros.
               </p>
               <p className="mt-1 text-xs text-zinc-500">
-                Ejecutá tu primera búsqueda arriba con &quot;Cazar Leads&quot;.
+                Probá cambiar los filtros o ejecutá una búsqueda arriba con &quot;Cazar Leads&quot;.
               </p>
             </div>
+          ) : viewMode === "kanban" ? (
+            <LeadKanban
+              leads={leads}
+              onSelectLead={(lead) => setSelectedLead(lead)}
+              onChangeStatus={handleChangeCrmStatus}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -510,8 +652,8 @@ export function HunterWorkspace({
                     <th className="px-4 py-3">Negocio</th>
                     <th className="px-4 py-3">Auditoría Web</th>
                     <th className="px-4 py-3">WhatsApp y Email</th>
-                    <th className="px-4 py-3">Google</th>
-                    <th className="px-4 py-3 text-right">Acción</th>
+                    <th className="px-4 py-3">Etapa CRM</th>
+                    <th className="px-4 py-3 text-right">Acciones</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/70">
@@ -521,7 +663,8 @@ export function HunterWorkspace({
                     return (
                       <tr
                         key={lead.id}
-                        className="transition hover:bg-zinc-800/30"
+                        onClick={() => setSelectedLead(lead)}
+                        className="cursor-pointer transition hover:bg-zinc-800/35"
                       >
                         <td className="px-4 py-3">
                           <span
@@ -540,11 +683,17 @@ export function HunterWorkspace({
                           <div className="font-medium text-white">
                             {lead.business_name}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-1 text-xs text-zinc-400">
-                            <MapPin className="h-3 w-3 shrink-0" />
-                            <span>
+                          <div className="mt-0.5 flex items-center gap-2 text-xs text-zinc-400">
+                            <span className="inline-flex items-center gap-1">
+                              <MapPin className="h-3 w-3 shrink-0" />
                               {lead.niche} • {lead.city}
                             </span>
+                            {lead.google_rating && (
+                              <span className="inline-flex items-center gap-0.5 text-zinc-300">
+                                <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                                {lead.google_rating} ({lead.google_reviews_count})
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td className="px-4 py-3">
@@ -576,12 +725,18 @@ export function HunterWorkspace({
                             )}
                           </div>
                           {lead.audit_notes && (
-                            <p className="mt-1 max-w-[260px] truncate text-xs text-zinc-400" title={lead.audit_notes}>
+                            <p
+                              className="mt-1 max-w-[240px] truncate text-xs text-zinc-400"
+                              title={lead.audit_notes}
+                            >
                               {lead.audit_notes}
                             </p>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td
+                          className="px-4 py-3"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <div className="flex flex-col gap-1 text-xs">
                             {lead.normalized_phone ? (
                               <a
@@ -605,26 +760,35 @@ export function HunterWorkspace({
                                 {lead.email}
                               </a>
                             ) : (
-                              <span className="text-zinc-500">Sin email detectado</span>
+                              <span className="text-zinc-500">Sin email</span>
                             )}
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-xs text-zinc-300">
-                          {lead.google_rating ? (
-                            <div className="flex items-center gap-1">
-                              <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" />
-                              <span className="font-semibold">
-                                {lead.google_rating}
-                              </span>
-                              <span className="text-zinc-500">
-                                ({lead.google_reviews_count})
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-zinc-500">—</span>
-                          )}
+                        <td
+                          className="px-4 py-3"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <select
+                            value={lead.crm_status}
+                            onChange={(e) =>
+                              handleChangeCrmStatus(
+                                lead.id,
+                                e.target.value as CrmStatus
+                              )
+                            }
+                            className="rounded-lg border border-zinc-700 bg-zinc-950 px-2 py-1 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+                          >
+                            {CRM_STAGES.map((s) => (
+                              <option key={s.key} value={s.key}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
                         </td>
-                        <td className="px-4 py-3 text-right">
+                        <td
+                          className="px-4 py-3 text-right"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <button
                             type="button"
                             onClick={() => handleSingleAudit(lead.id)}
@@ -658,9 +822,17 @@ export function HunterWorkspace({
             </h3>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {campaigns.slice(0, 6).map((c) => (
-                <div
+                <button
                   key={c.id}
-                  className="flex items-center justify-between rounded-lg border border-zinc-800/80 bg-zinc-950/60 px-3 py-2 text-xs"
+                  type="button"
+                  onClick={() =>
+                    setCampaignFilter((curr) => (curr === c.id ? "ALL" : c.id))
+                  }
+                  className={`flex items-center justify-between rounded-lg border px-3 py-2 text-left text-xs transition ${
+                    campaignFilter === c.id
+                      ? "border-emerald-500/50 bg-emerald-500/10"
+                      : "border-zinc-800/80 bg-zinc-950/60 hover:border-zinc-700"
+                  }`}
                 >
                   <div>
                     <div className="font-medium text-zinc-200">{c.name}</div>
@@ -674,12 +846,20 @@ export function HunterWorkspace({
                     </div>
                     <div className="text-zinc-500">{c.total_found} vistos</div>
                   </div>
-                </div>
+                </button>
               ))}
             </div>
           </section>
         )}
       </main>
+
+      {/* Drawer de Detalle del Lead */}
+      <LeadDetailDrawer
+        lead={selectedLead}
+        onClose={() => setSelectedLead(null)}
+        onLeadUpdated={handleLeadUpdated}
+        onLeadDeleted={handleLeadDeleted}
+      />
     </div>
   );
 }
