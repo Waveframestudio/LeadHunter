@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Globe, Mail, MessageCircle, Star, GripVertical } from "lucide-react";
+import { Mail, MessageCircle, Star, GripVertical } from "lucide-react";
 import type { CrmStatus, Lead } from "@/types/lead";
 import { CRM_STAGES, WEBSITE_STATUS_META } from "@/lib/crm/constants";
 import { CustomSelect } from "./CustomSelect";
@@ -123,15 +123,17 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                           </div>
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-1">
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px]">
                           <span
-                            className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[10px] font-semibold ${webMeta.badgeClass}`}
+                            className={`inline-flex items-center gap-1.5 font-semibold ${webMeta.textClass}`}
                           >
-                            <Globe className="h-2.5 w-2.5" />
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${webMeta.dotClass}`}
+                            />
                             {webMeta.label}
                           </span>
                           {lead.google_rating && (
-                            <span className="inline-flex items-center gap-0.5 font-mono text-[10px] font-medium text-[#6B5649]">
+                            <span className="inline-flex items-center gap-0.5 font-mono font-medium text-[#6B5649]">
                               <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-500" />
                               {lead.google_rating}
                             </span>

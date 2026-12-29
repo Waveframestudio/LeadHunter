@@ -1,10 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Search,
   Loader2,
-  Globe,
   MessageCircle,
   Mail,
   Star,
@@ -13,9 +12,6 @@ import {
   AlertCircle,
   History,
   RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Smartphone,
   ScanSearch,
   LayoutGrid,
   Table2,
@@ -23,7 +19,9 @@ import {
   Download,
   Send,
   ArrowUpRight,
+  ArrowUpDown,
   Trash2,
+  X,
 } from "lucide-react";
 import type { Campaign, CrmStatus, Lead, Template } from "@/types/lead";
 import { CRM_STAGES, WEBSITE_STATUS_META } from "@/lib/crm/constants";
@@ -66,8 +64,14 @@ export function HunterWorkspace({
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [auditingLeadId, setAuditingLeadId] = useState<string | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusBanner, setStatusBanner] = useState<string | null>(null);
+  const [toast, setToast] = useState<{
+    type: "success" | "error";
+    title: string;
+    detail?: string;
+  } | null>(null);
+  const [activeOperationLabel, setActiveOperationLabel] = useState<string>(
+    "Sincronizando prospectos..."
+  );
 
   const [leads, setLeads] = useState<Lead[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -83,6 +87,8 @@ export function HunterWorkspace({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [onlyWithEmail, setOnlyWithEmail] = useState(false);
   const [onlyWithWhatsApp, setOnlyWithWhatsApp] = useState(false);
+  const [sortBy, setSortBy] = useState<"score" | "name" | "reviews">("score");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
   const buildFilterParams = useCallback(() => {
     const params = new URLSearchParams();
@@ -103,6 +109,19 @@ export function HunterWorkspace({
     onlyWithEmail,
     onlyWithWhatsApp,
   ]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 5000);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const showToast = useCallback(
+    (type: "success" | "error", title: string, detail?: string) => {
+      setToast({ type, title, detail });
+    },
+    []
+  );
 
   const fetchTemplates = useCallback(async () => {
     try {
@@ -129,11 +148,11 @@ export function HunterWorkspace({
       if (leadsRes.ok) setLeads(leadsJson.leads ?? []);
       if (campaignsRes.ok) setCampaigns(campaignsJson.campaigns ?? []);
     } catch {
-      setErrorMsg("No se pudieron cargar los datos desde Supabase.");
+      showToast("error", "No pudimos sincronizar tus prospectos", "Revisá tu conexión e intentá nuevamente.");
     } finally {
       setIsLoadingData(false);
     }
-  }, [buildFilterParams]);
+  }, [buildFilterParams, showToast]);
 
   useEffect(() => {
     fetchTemplates();
@@ -147,8 +166,8 @@ export function HunterWorkspace({
   }, [fetchWorkspaceData]);
 
   async function executeHunt(targetNiche: string, targetCity: string) {
-    setErrorMsg(null);
-    setStatusBanner(null);
+    setToast(null);
+    setActiveOperationLabel(`Rastreando ${targetNiche} en ${targetCity}...`);
     setIsHunting(true);
 
     try {
@@ -166,19 +185,32 @@ export function HunterWorkspace({
 
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "Error al ejecutar la búsqueda.");
+        showToast("error", "No se pudo completar la búsqueda", data.error);
         return;
       }
 
-      const { sourceUsed, totalFound, totalSaved, duplicatesSkipped } = data.stats;
-      setStatusBanner(
-        `${targetNiche} en ${targetCity} (${sourceUsed === "demo" ? "Demo" : "Google Places"}) — ${totalFound} encontrados, ${totalSaved} nuevos, ${duplicatesSkipped} duplicados omitidos.`
-      );
+      const { totalSaved, duplicatesSkipped } = data.stats;
+      if (totalSaved > 0) {
+        showToast(
+          "success",
+          `${totalSaved} ${totalSaved === 1 ? "nuevo prospecto" : "nuevos prospectos"} en ${targetCity}`,
+          duplicatesSkipped > 0
+            ? `${targetNiche} · ${duplicatesSkipped} ya estaban en tu base`
+            : `${targetNiche} · listos en tu pipeline`
+        );
+      } else {
+        showToast(
+          "success",
+          "Sin prospectos nuevos",
+          `Los negocios encontrados de ${targetNiche} ya estaban guardados.`
+        );
+      }
       await fetchWorkspaceData();
     } catch {
-      setErrorMsg("Error de red al ejecutar la búsqueda.");
+      showToast("error", "Error de conexión", "No pudimos ejecutar la búsqueda.");
     } finally {
       setIsHunting(false);
+      setActiveOperationLabel("Sincronizando prospectos...");
     }
   }
 
@@ -194,8 +226,8 @@ export function HunterWorkspace({
   }
 
   async function handleBatchAudit() {
-    setErrorMsg(null);
-    setStatusBanner(null);
+    setToast(null);
+    setActiveOperationLabel("Analizando sitios web y buscando correos...");
     setIsBatchAuditing(true);
 
     try {
@@ -206,23 +238,27 @@ export function HunterWorkspace({
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "Error durante la auditoría masiva.");
+        showToast("error", "Error al analizar sitios", data.error);
         return;
       }
 
-      setStatusBanner(
-        `Auditoría completada: ${data.auditedCount} leads analizados, ${data.emailsFound} emails nuevos descubiertos.`
+      showToast(
+        "success",
+        `${data.auditedCount} ${data.auditedCount === 1 ? "web analizada" : "webs analizadas"}`,
+        data.emailsFound > 0
+          ? `${data.emailsFound} ${data.emailsFound === 1 ? "correo encontrado" : "correos encontrados"} · scores actualizados`
+          : "Diagnóstico técnico y scores actualizados"
       );
       await fetchWorkspaceData();
     } catch {
-      setErrorMsg("Error de red al auditar leads.");
+      showToast("error", "Error de conexión", "No pudimos analizar los sitios.");
     } finally {
       setIsBatchAuditing(false);
+      setActiveOperationLabel("Sincronizando prospectos...");
     }
   }
 
   async function handleSingleAudit(leadId: string) {
-    setErrorMsg(null);
     setAuditingLeadId(leadId);
     try {
       const res = await fetch(`/api/leads/${leadId}/audit`, {
@@ -230,14 +266,21 @@ export function HunterWorkspace({
       });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "Error al auditar el lead.");
+        showToast("error", "Error al analizar el lead", data.error);
         return;
       }
       const updated = data.lead as Lead;
       setLeads((prev) => prev.map((l) => (l.id === leadId ? updated : l)));
       if (selectedLead?.id === leadId) setSelectedLead(updated);
+      showToast(
+        "success",
+        `${updated.business_name} analizado`,
+        data.emailFound && updated.email
+          ? `Correo detectado: ${updated.email}`
+          : `Score actualizado a ${updated.lead_score}`
+      );
     } catch {
-      setErrorMsg("Error de red al auditar el lead.");
+      showToast("error", "Error de conexión", "No se pudo analizar el lead.");
     } finally {
       setAuditingLeadId(null);
     }
@@ -260,7 +303,7 @@ export function HunterWorkspace({
       });
       if (!res.ok) {
         setLeads(previous);
-        setErrorMsg("No se pudo actualizar la etapa del lead.");
+        showToast("error", "No se pudo cambiar la etapa");
         return;
       }
       const data = await res.json();
@@ -271,7 +314,7 @@ export function HunterWorkspace({
       }
     } catch {
       setLeads(previous);
-      setErrorMsg("Error de red actualizando etapa.");
+      showToast("error", "Error de conexión al actualizar etapa");
     }
   }
 
@@ -281,14 +324,13 @@ export function HunterWorkspace({
   }
 
   async function handleClearDemoData() {
-    setErrorMsg(null);
-    setStatusBanner(null);
+    setToast(null);
     setIsClearingDemo(true);
     try {
       const res = await fetch("/api/leads/demo", { method: "DELETE" });
       const data = await res.json();
       if (!res.ok) {
-        setErrorMsg(data.error || "No se pudieron limpiar los datos Demo.");
+        showToast("error", "No se pudieron limpiar los datos", data.error);
         return;
       }
       setConfirmClearDemo(false);
@@ -296,12 +338,14 @@ export function HunterWorkspace({
       if (selectedLead?.place_id?.startsWith("demo_")) {
         setSelectedLead(null);
       }
-      setStatusBanner(
-        `Datos Demo limpiados: ${data.deletedLeadsCount} leads ficticios y ${data.deletedCampaignsCount} campañas eliminadas.`
+      showToast(
+        "success",
+        "Base de prueba limpia",
+        `Se quitaron ${data.deletedLeadsCount} registros demo.`
       );
       await fetchWorkspaceData();
     } catch {
-      setErrorMsg("Error de red al limpiar datos Demo.");
+      showToast("error", "Error de conexión", "No pudimos limpiar los datos demo.");
     } finally {
       setIsClearingDemo(false);
     }
@@ -329,6 +373,31 @@ export function HunterWorkspace({
   const hasDemoData =
     leads.some((l) => l.place_id?.startsWith("demo_")) ||
     campaigns.some((c) => c.source === "demo");
+
+  const sortedLeads = useMemo(() => {
+    const copy = [...leads];
+    copy.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "score") {
+        cmp = a.lead_score - b.lead_score;
+      } else if (sortBy === "name") {
+        cmp = a.business_name.localeCompare(b.business_name, "es");
+      } else {
+        cmp = (a.google_reviews_count ?? 0) - (b.google_reviews_count ?? 0);
+      }
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+    return copy;
+  }, [leads, sortBy, sortDir]);
+
+  function toggleSort(column: "score" | "name" | "reviews") {
+    if (sortBy === column) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortBy(column);
+      setSortDir(column === "name" ? "asc" : "desc");
+    }
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-[#EFE4D2] text-[#2A1E17]">
@@ -422,7 +491,7 @@ export function HunterWorkspace({
               className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-[#EFE4D2]/85 transition hover:bg-[#3D2C22] hover:text-white disabled:opacity-35"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Exportar CSV</span>
+              <span className="hidden sm:inline">Exportar Excel</span>
             </button>
           </div>
         </div>
@@ -579,33 +648,14 @@ export function HunterWorkspace({
                 className="flex h-full w-full items-center justify-center gap-2 rounded-md bg-[#FF5A4E] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#E6493D] disabled:opacity-60"
               >
                 {isHunting ? (
-                  <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Buscando...
-                  </>
+                  <Loader2 className="h-4 w-4 animate-spin" />
                 ) : (
-                  <>
-                    <Search className="h-4 w-4" />
-                    Cazar Leads
-                  </>
+                  <Search className="h-4 w-4" />
                 )}
+                Cazar Leads
               </button>
             </div>
           </form>
-
-          {errorMsg && (
-            <div className="mt-3 flex items-center gap-2 rounded-md border border-[#FF5A4E]/40 bg-[#FF5A4E]/12 px-3.5 py-2 text-xs font-medium text-[#8C1D16]">
-              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-[#FF5A4E]" />
-              {errorMsg}
-            </div>
-          )}
-
-          {statusBanner && (
-            <div className="mt-3 flex items-center gap-2 rounded-md bg-[#2A1E17] px-3.5 py-2 text-xs font-medium text-[#EFE4D2]">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#FF5A4E]" />
-              <span>{statusBanner}</span>
-            </div>
-          )}
         </section>
 
         {/* Área Principal de Datos (ocupa el resto del viewport) */}
@@ -762,7 +812,7 @@ export function HunterWorkspace({
           </div>
 
           {/* Contenido Principal */}
-          {isLoadingData ? (
+          {isLoadingData || isHunting || isBatchAuditing ? (
             <div className="bg-linen-grid flex flex-1 flex-col items-center justify-center gap-3 py-24">
               <div className="relative flex items-center justify-center">
                 <span className="absolute h-14 w-14 animate-ping rounded-xl bg-[#FF5A4E]/20" />
@@ -770,8 +820,8 @@ export function HunterWorkspace({
                   <LeadHunterLogo size={36} />
                 </div>
               </div>
-              <p className="font-mono text-xs font-medium tracking-wide text-[#6B5649]">
-                Sincronizando prospectos...
+              <p className="font-mono text-xs font-medium tracking-wide text-[#2A1E17]">
+                {activeOperationLabel}
               </p>
             </div>
           ) : leads.length === 0 ? (
@@ -810,87 +860,144 @@ export function HunterWorkspace({
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="bg-[#2A1E17] text-[11px] font-semibold uppercase tracking-wider text-[#EFE4D2]/85">
+                <thead className="bg-[#2A1E17] text-[11px] font-semibold uppercase tracking-wider text-[#EFE4D2]/80">
                   <tr>
-                    <th className="px-4 py-2.5">Score</th>
-                    <th className="px-4 py-2.5">Negocio</th>
+                    <th className="w-24 px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleSort("score")}
+                        className={`inline-flex items-center gap-1 transition hover:text-white ${
+                          sortBy === "score" ? "text-white" : ""
+                        }`}
+                      >
+                        Score
+                        <ArrowUpDown
+                          className={`h-3 w-3 ${
+                            sortBy === "score" ? "text-[#FF5A4E]" : ""
+                          }`}
+                        />
+                      </button>
+                    </th>
+                    <th className="px-4 py-2.5">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("name")}
+                          className={`inline-flex items-center gap-1 transition hover:text-white ${
+                            sortBy === "name" ? "text-white" : ""
+                          }`}
+                        >
+                          Negocio
+                          <ArrowUpDown
+                            className={`h-3 w-3 ${
+                              sortBy === "name" ? "text-[#FF5A4E]" : ""
+                            }`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => toggleSort("reviews")}
+                          className={`inline-flex items-center gap-1 text-[10px] transition hover:text-white ${
+                            sortBy === "reviews"
+                              ? "text-white"
+                              : "text-[#EFE4D2]/55"
+                          }`}
+                        >
+                          Reseñas
+                          <ArrowUpDown
+                            className={`h-2.5 w-2.5 ${
+                              sortBy === "reviews" ? "text-[#FF5A4E]" : ""
+                            }`}
+                          />
+                        </button>
+                      </div>
+                    </th>
                     <th className="px-4 py-2.5">Presencia Web</th>
                     <th className="px-4 py-2.5">Contacto</th>
                     <th className="px-4 py-2.5">Etapa</th>
                     <th className="px-4 py-2.5 text-right">Acciones</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#D6C3A8]/70">
-                  {leads.map((lead) => {
+                <tbody className="divide-y divide-[#D6C3A8]/60">
+                  {sortedLeads.map((lead) => {
                     const statusMeta = WEBSITE_STATUS_META[lead.website_status];
                     const isRowAuditing = auditingLeadId === lead.id;
+                    const isHotScore = lead.lead_score >= 80;
                     return (
                       <tr
                         key={lead.id}
                         onClick={() => setSelectedLead(lead)}
-                        className="cursor-pointer transition hover:bg-[#EFE4D2]/70"
+                        className="group cursor-pointer border-l-2 border-l-transparent transition hover:border-l-[#FF5A4E] hover:bg-[#EFE4D2]/55"
                       >
                         <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex h-7 w-9 items-center justify-center rounded-md font-mono text-xs font-bold tabular-nums ${
-                              lead.lead_score >= 75
-                                ? "bg-[#FF5A4E] text-white"
-                                : lead.lead_score >= 50
-                                  ? "bg-[#2A1E17] text-[#EFE4D2]"
-                                  : "bg-[#E4D4BC] text-[#2A1E17]"
-                            }`}
-                          >
-                            {lead.lead_score}
-                          </span>
+                          <div className="flex flex-col gap-1">
+                            <span
+                              className={`font-mono text-sm font-bold tabular-nums leading-none ${
+                                isHotScore ? "text-[#FF5A4E]" : "text-[#2A1E17]"
+                              }`}
+                            >
+                              {lead.lead_score}
+                            </span>
+                            <div className="h-1 w-11 overflow-hidden rounded-full bg-[#E4D4BC]">
+                              <div
+                                className={`h-full rounded-full ${
+                                  isHotScore ? "bg-[#FF5A4E]" : "bg-[#2A1E17]"
+                                }`}
+                                style={{ width: `${lead.lead_score}%` }}
+                              />
+                            </div>
+                          </div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-[#2A1E17]">
+                          <div className="font-semibold text-[#2A1E17] group-hover:text-[#000000]">
                             {lead.business_name}
                           </div>
-                          <div className="mt-0.5 flex items-center gap-2 text-xs text-[#6B5649]">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-[#6B5649]">
                             <span className="inline-flex items-center gap-1">
                               <MapPin className="h-3 w-3 shrink-0" />
                               {lead.niche} · {lead.city}
                             </span>
                             {lead.google_rating && (
-                              <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-medium text-[#2A1E17]">
+                              <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#2A1E17]/80">
                                 <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
-                                {lead.google_rating} ({lead.google_reviews_count})
+                                {lead.google_rating} · {lead.google_reviews_count}{" "}
+                                {lead.google_reviews_count === 1
+                                  ? "reseña"
+                                  : "reseñas"}
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
                             <span
-                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-semibold ${statusMeta.badgeClass}`}
+                              className={`inline-flex items-center gap-1.5 font-semibold ${statusMeta.textClass}`}
                             >
-                              <Globe className="h-3 w-3" />
+                              <span
+                                className={`h-2 w-2 rounded-full ${statusMeta.dotClass}`}
+                              />
                               {statusMeta.label}
                             </span>
 
                             {lead.has_ssl === false && lead.website_url && (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-[#FF5A4E]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#B53027]">
-                                <ShieldAlert className="h-3 w-3" />
-                                Sin SSL
+                              <span className="font-mono text-[10px] font-medium text-[#B53027]">
+                                · Sin SSL
                               </span>
                             )}
                             {lead.has_ssl === true && (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-emerald-600/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900">
-                                <ShieldCheck className="h-3 w-3" />
-                                SSL
+                              <span className="font-mono text-[10px] font-medium text-emerald-800">
+                                · HTTPS
                               </span>
                             )}
                             {lead.is_mobile_friendly === false && lead.website_url && (
-                              <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-orange-950">
-                                <Smartphone className="h-3 w-3" />
-                                No Mobile
+                              <span className="font-mono text-[10px] font-medium text-orange-900">
+                                · No mobile
                               </span>
                             )}
                           </div>
                           {lead.audit_notes && (
                             <p
-                              className="mt-1 max-w-[240px] truncate text-[11px] text-[#6B5649]"
+                              className="mt-0.5 max-w-[260px] truncate text-[11px] text-[#6B5649]"
                               title={lead.audit_notes}
                             >
                               {lead.audit_notes}
@@ -903,7 +1010,7 @@ export function HunterWorkspace({
                         >
                           <div className="flex flex-col gap-1 text-xs">
                             {lead.normalized_phone ? (
-                              <span className="inline-flex w-fit items-center gap-1.5 font-mono text-[11px] font-medium text-emerald-900">
+                              <span className="inline-flex w-fit items-center gap-1.5 font-mono text-[11px] font-medium text-[#2A1E17]">
                                 <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
                                 +{lead.normalized_phone}
                               </span>
@@ -911,13 +1018,13 @@ export function HunterWorkspace({
                               <span className="text-[#6B5649]/55">—</span>
                             )}
                             {lead.email ? (
-                              <span className="inline-flex w-fit items-center gap-1.5 text-[11px] font-medium text-[#2A1E17]">
-                                <Mail className="h-3.5 w-3.5 text-[#FF5A4E]" />
+                              <span className="inline-flex w-fit items-center gap-1.5 text-[11px] text-[#6B5649]">
+                                <Mail className="h-3.5 w-3.5 text-[#6B5649]" />
                                 {lead.email}
                               </span>
                             ) : (
-                              <span className="text-[11px] text-[#6B5649]/55">
-                                Sin email
+                              <span className="text-[11px] text-[#6B5649]/50">
+                                Sin correo
                               </span>
                             )}
                           </div>
@@ -948,7 +1055,7 @@ export function HunterWorkspace({
                             <button
                               type="button"
                               onClick={() => setSelectedLead(lead)}
-                              className="inline-flex items-center gap-1 rounded-md bg-[#FF5A4E] px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-[#E6493D]"
+                              className="inline-flex items-center gap-1.5 rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/70 px-2.5 py-1 text-xs font-semibold text-[#2A1E17] transition group-hover:border-[#FF5A4E] group-hover:bg-[#FF5A4E] group-hover:text-white"
                             >
                               <Send className="h-3 w-3" />
                               Contactar
@@ -957,11 +1064,11 @@ export function HunterWorkspace({
                               type="button"
                               onClick={() => handleSingleAudit(lead.id)}
                               disabled={isRowAuditing}
-                              title="Auditar web y buscar email"
-                              className="inline-flex items-center justify-center rounded-md border border-[#D6C3A8] bg-[#EFE4D2] p-1.5 text-[#2A1E17] transition hover:border-[#2A1E17] disabled:opacity-50"
+                              title="Analizar web y buscar correo"
+                              className="inline-flex items-center justify-center rounded-md border border-transparent p-1.5 text-[#6B5649] transition hover:border-[#D6C3A8] hover:bg-[#EFE4D2] hover:text-[#2A1E17] disabled:opacity-50"
                             >
                               {isRowAuditing ? (
-                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF5A4E]" />
                               ) : (
                                 <ScanSearch className="h-3.5 w-3.5" />
                               )}
@@ -1052,6 +1159,33 @@ export function HunterWorkspace({
         onClose={() => setIsTemplatesOpen(false)}
         onTemplatesChanged={fetchTemplates}
       />
+
+      {/* Toast flotante discreto (sin layout shift, auto-cierre 5s) */}
+      {toast && (
+        <div className="fixed bottom-12 right-5 z-50 flex max-w-sm items-start gap-3 rounded-lg border border-[#3D2C22] bg-[#2A1E17] px-4 py-3 text-[#EFE4D2] shadow-xl">
+          {toast.type === "error" ? (
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5A4E]" />
+          ) : (
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5A4E]" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-semibold text-white">{toast.title}</p>
+            {toast.detail && (
+              <p className="mt-0.5 text-[11px] text-[#EFE4D2]/75">
+                {toast.detail}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setToast(null)}
+            aria-label="Cerrar notificación"
+            className="rounded p-0.5 text-[#EFE4D2]/55 transition hover:text-white"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

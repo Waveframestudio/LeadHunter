@@ -1,14 +1,7 @@
+import ExcelJS from "exceljs";
 import { createSupabaseAdminClient } from "@/lib/supabase/server";
+import { CRM_STAGE_MAP, WEBSITE_STATUS_META } from "@/lib/crm/constants";
 import type { Lead } from "@/types/lead";
-
-function escapeCsvCell(value: unknown): string {
-  if (value === null || value === undefined) return "";
-  const str = String(value).replace(/\r?\n/g, " ");
-  if (str.includes(",") || str.includes('"') || str.includes(";")) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
 
 export async function GET(request: Request) {
   try {
@@ -62,61 +55,184 @@ export async function GET(request: Request) {
     }
 
     const leads = (data ?? []) as Lead[];
-    const headers = [
-      "Score",
-      "Negocio",
-      "Rubro",
-      "Ciudad",
-      "Direccion",
-      "Estado Web",
-      "URL Web",
-      "Diagnostico",
-      "WhatsApp",
-      "Link WhatsApp",
-      "Email",
-      "Rating Google",
-      "Resenas",
-      "Etapa CRM",
-      "Notas",
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "LeadHunter — WaveFrame Studio";
+    workbook.created = new Date();
+
+    const sheet = workbook.addWorksheet("Prospectos", {
+      views: [{ state: "frozen", ySplit: 1 }],
+    });
+
+    sheet.columns = [
+      { header: "Score", key: "score", width: 9 },
+      { header: "Negocio", key: "business", width: 28 },
+      { header: "Rubro", key: "niche", width: 18 },
+      { header: "Ciudad", key: "city", width: 18 },
+      { header: "Dirección", key: "address", width: 32 },
+      { header: "Presencia Web", key: "webStatus", width: 16 },
+      { header: "WhatsApp", key: "whatsapp", width: 20 },
+      { header: "Email", key: "email", width: 30 },
+      { header: "Sitio Web", key: "website", width: 32 },
+      { header: "Diagnóstico", key: "audit", width: 42 },
+      { header: "Rating", key: "rating", width: 10 },
+      { header: "Reseñas", key: "reviews", width: 11 },
+      { header: "Etapa CRM", key: "stage", width: 15 },
+      { header: "Notas", key: "notes", width: 32 },
     ];
 
-    const rows = leads.map((l) => [
-      l.lead_score,
-      l.business_name,
-      l.niche,
-      l.city,
-      l.address,
-      l.website_status,
-      l.website_url,
-      l.audit_notes,
-      l.normalized_phone ? `+${l.normalized_phone}` : "",
-      l.normalized_phone ? `https://wa.me/${l.normalized_phone}` : "",
-      l.email,
-      l.google_rating,
-      l.google_reviews_count,
-      l.crm_status,
-      l.notes,
-    ]);
+    // Estilizar encabezado en Espresso Bark (#2A1E17) + Desert Linen (#EFE4D2)
+    const headerRow = sheet.getRow(1);
+    headerRow.height = 28;
+    headerRow.eachCell((cell) => {
+      cell.fill = {
+        type: "pattern",
+        pattern: "solid",
+        fgColor: { argb: "FF2A1E17" },
+      };
+      cell.font = {
+        name: "Calibri",
+        size: 11,
+        bold: true,
+        color: { argb: "FFEFE4D2" },
+      };
+      cell.alignment = { vertical: "middle", horizontal: "left" };
+      cell.border = {
+        bottom: { style: "medium", color: { argb: "FFFF5A4E" } },
+      };
+    });
+    headerRow.getCell(1).alignment = { vertical: "middle", horizontal: "center" };
+    headerRow.getCell(11).alignment = { vertical: "middle", horizontal: "center" };
+    headerRow.getCell(12).alignment = { vertical: "middle", horizontal: "center" };
 
-    // BOM UTF-8 (\uFEFF) para que Excel en español abra acentos y ñ correctamente
-    const csvLines = [
-      headers.map(escapeCsvCell).join(","),
-      ...rows.map((row) => row.map(escapeCsvCell).join(",")),
-    ];
-    const csvContent = "\uFEFF" + csvLines.join("\r\n");
+    // Cargar filas con formato limpio y links clickeables
+    leads.forEach((lead, index) => {
+      const webLabel =
+        WEBSITE_STATUS_META[lead.website_status]?.label ?? lead.website_status;
+      const stageLabel =
+        CRM_STAGE_MAP[lead.crm_status]?.label ?? lead.crm_status;
 
+      const row = sheet.addRow({
+        score: lead.lead_score,
+        business: lead.business_name,
+        niche: lead.niche ?? "",
+        city: lead.city ?? "",
+        address: lead.address ?? "",
+        webStatus: webLabel,
+        whatsapp: lead.normalized_phone ? `+${lead.normalized_phone}` : "",
+        email: lead.email ?? "",
+        website: lead.website_url ?? "",
+        audit: lead.audit_notes ?? "",
+        rating: lead.google_rating ?? "",
+        reviews: lead.google_reviews_count,
+        stage: stageLabel,
+        notes: lead.notes ?? "",
+      });
+
+      row.height = 22;
+      const isEven = index % 2 === 1;
+      const rowBg = isEven ? "FFF7F0E4" : "FFFFFFFF";
+
+      row.eachCell((cell) => {
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: rowBg },
+        };
+        cell.font = {
+          name: "Calibri",
+          size: 10.5,
+          color: { argb: "FF2A1E17" },
+        };
+        cell.alignment = { vertical: "middle", horizontal: "left" };
+        cell.border = {
+          bottom: { style: "thin", color: { argb: "FFD6C3A8" } },
+        };
+      });
+
+      // Score destacado en Coral Flame si es >= 75
+      const scoreCell = row.getCell("score");
+      scoreCell.alignment = { vertical: "middle", horizontal: "center" };
+      scoreCell.font = {
+        name: "Calibri",
+        size: 10.5,
+        bold: true,
+        color: { argb: lead.lead_score >= 75 ? "FFFFFFFF" : "FF2A1E17" },
+      };
+      if (lead.lead_score >= 75) {
+        scoreCell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFFF5A4E" },
+        };
+      }
+
+      // Negocio en negrita
+      row.getCell("business").font = {
+        name: "Calibri",
+        size: 10.5,
+        bold: true,
+        color: { argb: "FF2A1E17" },
+      };
+
+      // Hipervínculo directo a WhatsApp
+      if (lead.normalized_phone) {
+        const waCell = row.getCell("whatsapp");
+        waCell.value = {
+          text: `+${lead.normalized_phone}`,
+          hyperlink: `https://wa.me/${lead.normalized_phone}`,
+        };
+        waCell.font = {
+          name: "Calibri",
+          size: 10.5,
+          underline: true,
+          color: { argb: "FF047857" },
+        };
+      }
+
+      // Hipervínculo al sitio web si existe
+      if (lead.website_url) {
+        const webCell = row.getCell("website");
+        webCell.value = {
+          text: lead.website_url,
+          hyperlink: lead.website_url.startsWith("http")
+            ? lead.website_url
+            : `https://${lead.website_url}`,
+        };
+        webCell.font = {
+          name: "Calibri",
+          size: 10.5,
+          underline: true,
+          color: { argb: "FF2A1E17" },
+        };
+      }
+
+      row.getCell("rating").alignment = { vertical: "middle", horizontal: "center" };
+      row.getCell("reviews").alignment = { vertical: "middle", horizontal: "center" };
+    });
+
+    // Activar AutoFilter en todas las columnas
+    sheet.autoFilter = {
+      from: { row: 1, column: 1 },
+      to: { row: Math.max(leads.length + 1, 1), column: 14 },
+    };
+
+    const buffer = await workbook.xlsx.writeBuffer();
     const dateTag = new Date().toISOString().slice(0, 10);
-    return new Response(csvContent, {
+
+    return new Response(buffer, {
       status: 200,
       headers: {
-        "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="leadhunter-leads-${dateTag}.csv"`,
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="LeadHunter-Prospectos-${dateTag}.xlsx"`,
       },
     });
   } catch (error) {
     return new Response(
       JSON.stringify({
-        error: error instanceof Error ? error.message : "Error exportando CSV.",
+        error:
+          error instanceof Error ? error.message : "Error exportando Excel.",
       }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );

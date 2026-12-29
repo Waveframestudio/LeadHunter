@@ -56,26 +56,36 @@ export const CRM_STAGE_MAP = Object.fromEntries(
 
 export const WEBSITE_STATUS_META: Record<
   WebsiteStatus,
-  { label: string; badgeClass: string }
+  { label: string; dotClass: string; textClass: string; badgeClass: string }
 > = {
   NO_WEBSITE: {
-    label: "Sin Web",
+    label: "Sin web",
+    dotClass: "bg-[#FF5A4E]",
+    textClass: "text-[#2A1E17]",
     badgeClass: "bg-[#FF5A4E]/15 text-[#B53027] border-[#FF5A4E]/35",
   },
   SOCIAL_ONLY: {
-    label: "Solo Redes",
+    label: "Solo redes",
+    dotClass: "bg-amber-600",
+    textClass: "text-[#2A1E17]",
     badgeClass: "bg-amber-500/20 text-amber-950 border-amber-600/35",
   },
   BROKEN_OR_OUTDATED: {
-    label: "Web Deficiente",
+    label: "Web deficiente",
+    dotClass: "bg-orange-600",
+    textClass: "text-[#2A1E17]",
     badgeClass: "bg-orange-500/20 text-orange-950 border-orange-600/35",
   },
   PENDING: {
-    label: "Por Auditar",
+    label: "Por analizar",
+    dotClass: "bg-[#6B5649]",
+    textClass: "text-[#6B5649]",
     badgeClass: "bg-[#2A1E17]/10 text-[#2A1E17] border-[#2A1E17]/20",
   },
   VALID_WEBSITE: {
-    label: "Web OK",
+    label: "Web activa",
+    dotClass: "bg-emerald-600",
+    textClass: "text-[#6B5649]",
     badgeClass: "bg-emerald-600/15 text-emerald-950 border-emerald-700/30",
   },
 };
