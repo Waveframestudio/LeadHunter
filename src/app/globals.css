@@ -1,10 +1,14 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
 :root {
-  /* Regla 60% - 30% - 10% (Opción 2: Desert Linen / Espresso Bark / Coral Flame) */
   --desert-linen: #efe4d2;
   --desert-linen-soft: #f7f0e4;
-  --desert-linen-border: #d8c6ac;
+  --desert-linen-border: #d6c3a8;
   --espresso-bark: #2a1e17;
   --espresso-bark-soft: #3d2c22;
   --espresso-muted: #6b5649;
@@ -15,13 +19,17 @@
 body {
   background-color: var(--desert-linen);
   color: var(--espresso-bark);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Scrollbar cálida y discreta */
+/* Textura arquitectónica sutil para estados vacíos */
+.bg-linen-grid {
+  background-image: radial-gradient(rgba(42, 30, 23, 0.11) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {

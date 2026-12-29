@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <!-- Fondo geométrico Espresso Bark -->
+  <rect width="64" height="64" rx="14" fill="#2A1E17"/>
+  <!-- Marco de precisión sutil -->
+  <rect x="2" y="2" width="60" height="60" rx="12" stroke="#EFE4D2" stroke-opacity="0.14" stroke-width="1.5"/>
+  <!-- Mira de radar abierta (esquinas superior-izquierda e inferior-derecha) -->
+  <path d="M16 25V18C16 16.8954 16.8954 16 18 16H25" stroke="#EFE4D2" stroke-width="3.2" stroke-linecap="round"/>
+  <path d="M48 39V46C48 47.1046 47.1046 48 46 48H39" stroke="#EFE4D2" stroke-width="3.2" stroke-linecap="round"/>
+  <!-- Monograma L arquitectónico en Desert Linen -->
+  <path d="M23 21V42C23 43.1046 23.8954 44 25 44H42" stroke="#EFE4D2" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Flecha / Puntero de captura en Coral Flame -->
+  <path d="M34 30L46 18M46 18H37.5M46 18V26.5" stroke="#FF5A4E" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Núcleo de foco Coral Flame -->
+  <circle cx="31.5" cy="32.5" r="3.5" fill="#FF5A4E"/>
+</svg>
