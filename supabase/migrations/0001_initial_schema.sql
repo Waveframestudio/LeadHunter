@@ -118,28 +118,35 @@ alter table public.leads enable row level security;
 alter table public.templates enable row level security;
 alter table public.outreach_logs enable row level security;
 
--- Plantillas iniciales por defecto para la agencia
+-- Plantillas iniciales de alto rendimiento para la agencia
 insert into public.templates (name, channel, subject, body, is_default)
 values
   (
-    'Primer Contacto — Sin Web (WhatsApp)',
+    'Primer contacto — Sin web',
     'WHATSAPP',
     null,
-    'Hola {{nombre}}! Estuve buscando {{rubro}} en {{ciudad}} y vi que tienen muy buenas referencias en Google, pero noté que todavía no cuentan con una página web propia. Soy desarrollador web y ayudo a negocios como el suyo a captar más clientes online. ¿Te interesaría que te muestre una propuesta rápida sin compromiso?',
+    E'Hola {{nombre}}, ¿cómo andan?\n\nEstaba viendo negocios de {{rubro}} en {{ciudad}} por Google Maps y me llamó la atención la buena puntuación que tienen, pero vi que todavía no tienen web propia para recibir consultas desde Google.\n\nSi les sirve, les puedo armar una muestra rápida sin costo de cómo quedaría la página de {{nombre}} conectada directo a su WhatsApp. ¿Les interesa que se las pase?',
     true
   ),
   (
-    'Primer Contacto — Solo Redes (WhatsApp)',
+    'Primer contacto — Solo redes',
     'WHATSAPP',
     null,
-    'Hola {{nombre}}! Vi el perfil de ustedes en Google Maps y noté que actualmente derivan a redes sociales en lugar de tener una web propia. Una web rápida optimizada para Google y WhatsApp suele duplicar las consultas de clientes nuevos. ¿Podemos charlar 5 minutos esta semana?',
+    E'Hola {{nombre}}, ¿todo bien?\n\nVi el perfil de ustedes en Google Maps y noté que hoy mandan a la gente directo a redes sociales. Mucha gente que busca {{rubro}} en {{ciudad}} no usa redes o prefiere ver servicios y precios rápido antes de escribir.\n\nEn WaveFrame armamos webs rápidas pensadas justamente para convertir esas búsquedas en mensajes de WhatsApp. ¿Tienen 2 minutos esta semana para que les muestre un ejemplo de su rubro?',
     false
   ),
   (
-    'Propuesta Inicial — Sin Web (Email)',
+    'Seguimiento 48hs (corto)',
+    'WHATSAPP',
+    null,
+    E'Hola {{nombre}}, ¿cómo va? Te escribo cortito por si se perdió el mensaje anterior.\n\n¿Pudieron evaluar la idea de tener una web propia para {{nombre}}? Si ahora no es prioridad no pasa nada, me avisan y no molesto. ¡Saludos!',
+    false
+  ),
+  (
+    'Propuesta con muestra inicial',
     'EMAIL',
-    'Idea para potenciar {{nombre}} en Google',
-    'Hola equipo de {{nombre}},\n\nEncontré su negocio buscando {{rubro}} en {{ciudad}} y me llamó la atención la buena reputación que tienen en Google Maps. Sin embargo, noté que actualmente {{diagnostico}}.\n\nEn nuestra agencia ayudamos a negocios locales a transformar búsquedas de Google en consultas directas por WhatsApp con sitios web rápidos y profesionales.\n\nSi les interesa, puedo prepararles un bosquejo gratuito de cómo se vería su web.\n\nSaludos!',
+    'Consulta rápida sobre {{nombre}} en Google',
+    E'Hola equipo de {{nombre}},\n\nEstuve revisando referentes de {{rubro}} en {{ciudad}} y vi que tienen muy buenas reseñas en Google Maps, pero noté que {{diagnostico}}.\n\nHoy gran parte de los clientes buscan en Google antes de decidir a quién escribirle, y tener una web clara con botón directo a WhatsApp suele marcar la diferencia frente a la competencia local.\n\nSi les parece bien, puedo prepararles un boceto inicial pensado específicamente para {{nombre}} para que vean cómo quedaría, sin compromiso.\n\n¿Me confirman si les gustaría verlo?\n\nUn saludo,\nWaveFrame Studio',
     true
   )
 on conflict do nothing;

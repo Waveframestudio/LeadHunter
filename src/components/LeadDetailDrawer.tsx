@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import {
   X,
   Globe,
@@ -65,6 +65,14 @@ export function LeadDetailDrawer({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const outreachTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    const el = outreachTextareaRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(100, el.scrollHeight)}px`;
+  }, [messageText, lead]);
 
   const channelTemplates = useMemo(
     () => templates.filter((t) => t.channel === outreachChannel),
@@ -369,10 +377,11 @@ export function LeadDetailDrawer({
               )}
 
               <textarea
+                ref={outreachTextareaRef}
                 rows={4}
                 value={messageText}
                 onChange={(e) => setMessageText(e.target.value)}
-                className="w-full rounded-lg border border-[#D8C6AC] bg-[#EFE4D2]/70 px-3 py-2 text-xs text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
+                className="w-full resize-none overflow-hidden rounded-lg border border-[#D8C6AC] bg-[#EFE4D2]/70 px-3 py-2 text-xs leading-relaxed text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
               />
 
               <div className="flex flex-wrap items-center gap-2">

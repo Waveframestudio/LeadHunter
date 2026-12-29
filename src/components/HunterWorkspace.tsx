@@ -388,6 +388,7 @@ export function HunterWorkspace({
               type="button"
               onClick={handleBatchAudit}
               disabled={isBatchAuditing || leads.length === 0}
+              title="Analiza sitios web, SSL, versión móvil y busca emails de tus prospectos"
               className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-[#EFE4D2]/85 transition hover:bg-[#3D2C22] hover:text-white disabled:opacity-35"
             >
               {isBatchAuditing ? (
@@ -395,7 +396,7 @@ export function HunterWorkspace({
               ) : (
                 <ScanSearch className="h-3.5 w-3.5 text-[#FF5A4E]" />
               )}
-              <span className="hidden sm:inline">Auditar lote</span>
+              <span className="hidden sm:inline">Analizar webs</span>
             </button>
 
             <span className="mx-0.5 h-3.5 w-px bg-[#EFE4D2]/15" />
