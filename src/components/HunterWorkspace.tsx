@@ -23,6 +23,7 @@ import {
   Download,
   Send,
   ArrowUpRight,
+  Trash2,
 } from "lucide-react";
 import type { Campaign, CrmStatus, Lead, Template } from "@/types/lead";
 import { CRM_STAGES, WEBSITE_STATUS_META } from "@/lib/crm/constants";
@@ -30,10 +31,13 @@ import { LeadHunterLogo } from "./LeadHunterLogo";
 import { LeadKanban } from "./LeadKanban";
 import { LeadDetailDrawer } from "./LeadDetailDrawer";
 import { TemplatesModal } from "./TemplatesModal";
+import { CustomSelect } from "./CustomSelect";
 
 interface Props {
   hasGooglePlacesKey: boolean;
   defaultCountryCode: string;
+  isDev: boolean;
+  agencyUrl: string;
 }
 
 const QUICK_PRESETS = [
@@ -45,17 +49,21 @@ const QUICK_PRESETS = [
 export function HunterWorkspace({
   hasGooglePlacesKey,
   defaultCountryCode,
+  isDev,
+  agencyUrl,
 }: Props) {
-  const [niche, setNiche] = useState("Odontólogos");
-  const [city, setCity] = useState("Córdoba");
+  const [niche, setNiche] = useState("");
+  const [city, setCity] = useState("");
   const [countryCode, setCountryCode] = useState(defaultCountryCode);
-  const [maxResults, setMaxResults] = useState(10);
+  const [maxResults, setMaxResults] = useState("");
   const [mode, setMode] = useState<"auto" | "demo">(
     hasGooglePlacesKey ? "auto" : "demo"
   );
 
   const [isHunting, setIsHunting] = useState(false);
   const [isBatchAuditing, setIsBatchAuditing] = useState(false);
+  const [isClearingDemo, setIsClearingDemo] = useState(false);
+  const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [auditingLeadId, setAuditingLeadId] = useState<string | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -151,7 +159,7 @@ export function HunterWorkspace({
           niche: targetNiche,
           city: targetCity,
           countryCode,
-          maxResults,
+          maxResults: Number(maxResults) > 0 ? Number(maxResults) : 10,
           mode,
         }),
       });
@@ -272,6 +280,33 @@ export function HunterWorkspace({
     window.location.href = `/api/leads/export?${params.toString()}`;
   }
 
+  async function handleClearDemoData() {
+    setErrorMsg(null);
+    setStatusBanner(null);
+    setIsClearingDemo(true);
+    try {
+      const res = await fetch("/api/leads/demo", { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "No se pudieron limpiar los datos Demo.");
+        return;
+      }
+      setConfirmClearDemo(false);
+      setCampaignFilter("ALL");
+      if (selectedLead?.place_id?.startsWith("demo_")) {
+        setSelectedLead(null);
+      }
+      setStatusBanner(
+        `Datos Demo limpiados: ${data.deletedLeadsCount} leads ficticios y ${data.deletedCampaignsCount} campañas eliminadas.`
+      );
+      await fetchWorkspaceData();
+    } catch {
+      setErrorMsg("Error de red al limpiar datos Demo.");
+    } finally {
+      setIsClearingDemo(false);
+    }
+  }
+
   function handleLeadUpdated(updated: Lead) {
     setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
     setSelectedLead(updated);
@@ -291,12 +326,15 @@ export function HunterWorkspace({
   const whatsappCount = leads.filter((l) => l.has_whatsapp).length;
   const emailCount = leads.filter((l) => Boolean(l.email)).length;
   const wonCount = leads.filter((l) => l.crm_status === "WON").length;
+  const hasDemoData =
+    leads.some((l) => l.place_id?.startsWith("demo_")) ||
+    campaigns.some((c) => c.source === "demo");
 
   return (
     <div className="flex min-h-screen flex-col bg-[#EFE4D2] text-[#2A1E17]">
       {/* Barra Superior Editorial — 30% Espresso Bark */}
       <header className="sticky top-0 z-30 border-b border-[#3D2C22] bg-[#2A1E17] text-[#EFE4D2]">
-        <div className="mx-auto flex max-w-[1380px] items-center justify-between gap-4 px-5 py-3">
+        <div className="mx-auto flex w-full items-center justify-between gap-4 px-5 py-3 lg:px-8">
           <div className="flex items-center gap-3">
             <LeadHunterLogo size={34} />
             <div className="flex items-baseline gap-2.5">
@@ -310,12 +348,47 @@ export function HunterWorkspace({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
+          <div className="flex items-center gap-1 text-xs">
+            {hasDemoData &&
+              (!confirmClearDemo ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearDemo(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-[#FF8A80] transition hover:bg-[#3D2C22] hover:text-white"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">Limpiar Demo</span>
+                </button>
+              ) : (
+                <div className="inline-flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={isClearingDemo}
+                    onClick={handleClearDemoData}
+                    className="inline-flex items-center gap-1 rounded-md bg-[#FF5A4E] px-2.5 py-1.5 font-semibold text-white transition hover:bg-[#E6493D] disabled:opacity-50"
+                  >
+                    {isClearingDemo ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="h-3.5 w-3.5" />
+                    )}
+                    ¿Confirmar?
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearDemo(false)}
+                    className="rounded-md px-2 py-1.5 text-[#EFE4D2]/70 hover:text-white"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              ))}
+
             <button
               type="button"
               onClick={handleBatchAudit}
               disabled={isBatchAuditing || leads.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#EFE4D2]/15 bg-[#3D2C22] px-3 py-1.5 font-medium text-[#EFE4D2] transition hover:border-[#FF5A4E]/70 hover:text-white disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-[#EFE4D2]/85 transition hover:bg-[#3D2C22] hover:text-white disabled:opacity-35"
             >
               {isBatchAuditing ? (
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF5A4E]" />
@@ -325,32 +398,36 @@ export function HunterWorkspace({
               <span className="hidden sm:inline">Auditar lote</span>
             </button>
 
+            <span className="mx-0.5 h-3.5 w-px bg-[#EFE4D2]/15" />
+
             <button
               type="button"
               onClick={() => setIsTemplatesOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#EFE4D2]/15 bg-transparent px-3 py-1.5 font-medium text-[#EFE4D2]/85 transition hover:bg-[#3D2C22] hover:text-white"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-[#EFE4D2]/85 transition hover:bg-[#3D2C22] hover:text-white"
             >
               <FileText className="h-3.5 w-3.5" />
               Plantillas
-              <span className="font-mono text-[11px] text-[#EFE4D2]/55">
+              <span className="font-mono text-[11px] text-[#EFE4D2]/50">
                 {templates.length}
               </span>
             </button>
+
+            <span className="mx-0.5 h-3.5 w-px bg-[#EFE4D2]/15" />
 
             <button
               type="button"
               onClick={handleExportCsv}
               disabled={leads.length === 0}
-              className="inline-flex items-center gap-1.5 rounded-md border border-[#EFE4D2]/15 bg-transparent px-3 py-1.5 font-medium text-[#EFE4D2]/85 transition hover:bg-[#3D2C22] hover:text-white disabled:opacity-35"
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 font-medium text-[#EFE4D2]/85 transition hover:bg-[#3D2C22] hover:text-white disabled:opacity-35"
             >
               <Download className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">CSV</span>
+              <span className="hidden sm:inline">Exportar CSV</span>
             </button>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-[1380px] flex-1 flex-col gap-5 px-5 py-6">
+      <main className="mx-auto flex w-full flex-1 flex-col gap-5 px-5 py-6 lg:px-8">
         {/* Franja Arquitectónica de Métricas (reemplaza las 5 cajas genéricas) */}
         <section className="grid grid-cols-2 divide-y divide-[#D6C3A8] overflow-hidden rounded-lg border border-[#D6C3A8] bg-[#F7F0E4] sm:grid-cols-5 sm:divide-x sm:divide-y-0">
           <div className="px-5 py-3.5">
@@ -398,46 +475,43 @@ export function HunterWorkspace({
         {/* Barra de Comando Hunter (compacta y directa) */}
         <section className="rounded-lg border border-[#D6C3A8] bg-[#F7F0E4] p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#2A1E17]">
-                Buscador de Prospectos
-              </h2>
-              <span className="text-xs text-[#6B5649]">
-                · Deduplicación automática por negocio y teléfono
-              </span>
-            </div>
+            <h2 className="text-xs font-bold uppercase tracking-wider text-[#2A1E17]">
+              Buscador de Prospectos
+            </h2>
 
-            {/* Segmented Control limpio en lugar de radios nativos */}
-            <div className="inline-flex rounded-md border border-[#D6C3A8] bg-[#EFE4D2] p-0.5 text-[11px] font-semibold">
-              <button
-                type="button"
-                onClick={() => setMode("demo")}
-                className={`rounded px-2.5 py-1 transition ${
-                  mode === "demo"
-                    ? "bg-[#2A1E17] text-[#EFE4D2]"
-                    : "text-[#6B5649] hover:text-[#2A1E17]"
-                }`}
-              >
-                Demo
-              </button>
-              <button
-                type="button"
-                disabled={!hasGooglePlacesKey}
-                onClick={() => setMode("auto")}
-                title={
-                  hasGooglePlacesKey
-                    ? "Usar Google Places API"
-                    : "Agregá GOOGLE_PLACES_API_KEY en .env.local para activar"
-                }
-                className={`rounded px-2.5 py-1 transition disabled:cursor-not-allowed disabled:opacity-45 ${
-                  mode === "auto"
-                    ? "bg-[#2A1E17] text-[#EFE4D2]"
-                    : "text-[#6B5649] hover:text-[#2A1E17]"
-                }`}
-              >
-                Google Places
-              </button>
-            </div>
+            {/* Segmented Control solo visible en desarrollo o si falta la API Key */}
+            {(isDev || !hasGooglePlacesKey) && (
+              <div className="inline-flex rounded-md border border-[#D6C3A8] bg-[#EFE4D2] p-0.5 text-[11px] font-semibold">
+                <button
+                  type="button"
+                  onClick={() => setMode("demo")}
+                  className={`rounded px-2.5 py-1 transition ${
+                    mode === "demo"
+                      ? "bg-[#2A1E17] text-[#EFE4D2]"
+                      : "text-[#6B5649] hover:text-[#2A1E17]"
+                  }`}
+                >
+                  Demo
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasGooglePlacesKey}
+                  onClick={() => setMode("auto")}
+                  title={
+                    hasGooglePlacesKey
+                      ? "Usar Google Places API"
+                      : "Agregá GOOGLE_PLACES_API_KEY en .env.local para activar"
+                  }
+                  className={`rounded px-2.5 py-1 transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                    mode === "auto"
+                      ? "bg-[#2A1E17] text-[#EFE4D2]"
+                      : "text-[#6B5649] hover:text-[#2A1E17]"
+                  }`}
+                >
+                  Google Places
+                </button>
+              </div>
+            )}
           </div>
 
           <form onSubmit={handleHunt} className="grid gap-2.5 md:grid-cols-12">
@@ -448,7 +522,7 @@ export function HunterWorkspace({
                 aria-label="Rubro o nicho"
                 value={niche}
                 onChange={(e) => setNiche(e.target.value)}
-                placeholder="Rubro (ej: Odontólogos, Inmobiliarias)"
+                placeholder="¿Qué rubro querés prospectar? ej. Clínicas dentales"
                 className="w-full rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-3 py-2 text-sm text-[#2A1E17] placeholder-[#6B5649]/65 focus:border-[#2A1E17] focus:bg-[#FBF7F0] focus:outline-none"
               />
             </div>
@@ -460,37 +534,40 @@ export function HunterWorkspace({
                 aria-label="Ciudad o zona"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                placeholder="Ciudad o barrio (ej: Córdoba)"
+                placeholder="¿En qué ciudad o barrio? ej. Nueva Córdoba"
                 className="w-full rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-3 py-2 text-sm text-[#2A1E17] placeholder-[#6B5649]/65 focus:border-[#2A1E17] focus:bg-[#FBF7F0] focus:outline-none"
               />
             </div>
 
             <div className="md:col-span-2">
-              <select
-                aria-label="País para WhatsApp"
+              <CustomSelect
                 value={countryCode}
-                onChange={(e) => setCountryCode(e.target.value)}
-                className="w-full rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-3 py-2 text-sm text-[#2A1E17] focus:border-[#2A1E17] focus:bg-[#FBF7F0] focus:outline-none"
-              >
-                <option value="54">AR (+54)</option>
-                <option value="52">MX (+52)</option>
-                <option value="34">ES (+34)</option>
-                <option value="57">CO (+57)</option>
-                <option value="56">CL (+56)</option>
-                <option value="598">UY (+598)</option>
-                <option value="1">US (+1)</option>
-              </select>
+                onChange={setCountryCode}
+                size="md"
+                ariaLabel="País para WhatsApp"
+                options={[
+                  { value: "54", label: "AR (+54)" },
+                  { value: "52", label: "MX (+52)" },
+                  { value: "34", label: "ES (+34)" },
+                  { value: "57", label: "CO (+57)" },
+                  { value: "56", label: "CL (+56)" },
+                  { value: "598", label: "UY (+598)" },
+                  { value: "1", label: "US (+1)" },
+                ]}
+              />
             </div>
 
             <div className="md:col-span-1">
               <input
                 type="number"
+                inputMode="numeric"
                 aria-label="Cantidad de resultados"
                 min={1}
                 max={20}
                 value={maxResults}
-                onChange={(e) => setMaxResults(Number(e.target.value))}
-                className="w-full rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-3 py-2 font-mono text-sm text-[#2A1E17] focus:border-[#2A1E17] focus:bg-[#FBF7F0] focus:outline-none"
+                onChange={(e) => setMaxResults(e.target.value)}
+                placeholder="Cant."
+                className="w-full rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-3 py-2 font-mono text-sm text-[#2A1E17] placeholder-[#6B5649]/65 focus:border-[#2A1E17] focus:bg-[#FBF7F0] focus:outline-none"
               />
             </div>
 
@@ -531,7 +608,7 @@ export function HunterWorkspace({
         </section>
 
         {/* Área Principal de Datos (ocupa el resto del viewport) */}
-        <section className="flex flex-1 flex-col overflow-hidden rounded-lg border border-[#D6C3A8] bg-[#F7F0E4]">
+        <section className="flex flex-1 flex-col rounded-lg border border-[#D6C3A8] bg-[#F7F0E4]">
           {/* Toolbar de vistas + búsqueda + filtros */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#D6C3A8] px-4 py-3">
             <div className="inline-flex rounded-md border border-[#D6C3A8] bg-[#EFE4D2] p-0.5">
@@ -562,62 +639,74 @@ export function HunterWorkspace({
             </div>
 
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
-              <div className="relative min-w-[180px] flex-1 sm:max-w-xs">
+              <div className="relative min-w-[260px] flex-1 sm:max-w-md">
                 <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-[#6B5649]" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Filtrar por nombre, rubro o ciudad..."
-                  className="w-full rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 py-1.5 pl-8 pr-3 text-xs text-[#2A1E17] placeholder-[#6B5649]/70 focus:border-[#2A1E17] focus:outline-none"
+                  className="w-full rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 py-1.5 pl-8 pr-3 text-xs text-[#2A1E17] placeholder-[#6B5649]/70 focus:border-[#2A1E17] focus:bg-[#FBF7F0] focus:outline-none"
                 />
               </div>
 
-              <select
+              <CustomSelect
                 value={minScore}
-                onChange={(e) => setMinScore(e.target.value)}
-                className="rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-2.5 py-1.5 text-xs font-medium text-[#2A1E17] focus:border-[#2A1E17] focus:outline-none"
-              >
-                <option value="0">Score: Todos</option>
-                <option value="50">Score ≥ 50</option>
-                <option value="70">Score ≥ 70</option>
-                <option value="85">Score ≥ 85</option>
-              </select>
+                onChange={setMinScore}
+                ariaLabel="Filtrar por score mínimo"
+                className="w-[126px]"
+                options={[
+                  { value: "0", label: "Score: Todos" },
+                  { value: "50", label: "Score ≥ 50" },
+                  { value: "70", label: "Score ≥ 70" },
+                  { value: "85", label: "Score ≥ 85" },
+                ]}
+              />
 
-              <select
+              <CustomSelect
                 value={crmFilter}
-                onChange={(e) => setCrmFilter(e.target.value)}
-                className="rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-2.5 py-1.5 text-xs font-medium text-[#2A1E17] focus:border-[#2A1E17] focus:outline-none"
-              >
-                <option value="ALL">Todas las etapas</option>
-                {CRM_STAGES.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setCrmFilter}
+                ariaLabel="Filtrar por etapa CRM"
+                className="w-[148px]"
+                align="right"
+                options={[
+                  { value: "ALL", label: "Todas las etapas" },
+                  ...CRM_STAGES.map((s) => ({
+                    value: s.key,
+                    label: s.label,
+                    dotClass: s.dotClass,
+                  })),
+                ]}
+              />
 
               {campaigns.length > 0 && (
-                <select
+                <CustomSelect
                   value={campaignFilter}
-                  onChange={(e) => setCampaignFilter(e.target.value)}
-                  className="max-w-[170px] rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 px-2.5 py-1.5 text-xs font-medium text-[#2A1E17] focus:border-[#2A1E17] focus:outline-none"
-                >
-                  <option value="ALL">Todas las campañas</option>
-                  {campaigns.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setCampaignFilter}
+                  ariaLabel="Filtrar por campaña"
+                  className="w-[175px]"
+                  align="right"
+                  options={[
+                    { value: "ALL", label: "Todas las campañas" },
+                    ...campaigns.map((c) => ({
+                      value: c.id,
+                      label: c.name,
+                    })),
+                  ]}
+                />
               )}
 
               <button
                 onClick={fetchWorkspaceData}
+                disabled={isLoadingData}
                 title="Recargar datos"
-                className="inline-flex items-center justify-center rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 p-1.5 text-[#2A1E17] hover:bg-[#E4D4BC]"
+                className="inline-flex items-center justify-center rounded-md border border-[#D6C3A8] bg-[#EFE4D2]/60 p-1.5 text-[#2A1E17] transition hover:border-[#2A1E17]/40 hover:bg-[#E4D4BC] disabled:opacity-60"
               >
-                <RefreshCw className="h-3.5 w-3.5" />
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${
+                    isLoadingData ? "animate-spin text-[#FF5A4E]" : ""
+                  }`}
+                />
               </button>
             </div>
           </div>
@@ -673,9 +762,16 @@ export function HunterWorkspace({
 
           {/* Contenido Principal */}
           {isLoadingData ? (
-            <div className="flex flex-1 items-center justify-center py-20 text-xs font-medium text-[#6B5649]">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#FF5A4E]" />
-              Sincronizando leads...
+            <div className="bg-linen-grid flex flex-1 flex-col items-center justify-center gap-3 py-24">
+              <div className="relative flex items-center justify-center">
+                <span className="absolute h-14 w-14 animate-ping rounded-xl bg-[#FF5A4E]/20" />
+                <div className="relative rounded-xl border border-[#D6C3A8] bg-[#F7F0E4] p-2 shadow-sm">
+                  <LeadHunterLogo size={36} />
+                </div>
+              </div>
+              <p className="font-mono text-xs font-medium tracking-wide text-[#6B5649]">
+                Sincronizando prospectos...
+              </p>
             </div>
           ) : leads.length === 0 ? (
             <div className="bg-linen-grid flex flex-1 flex-col items-center justify-center px-6 py-20 text-center">
@@ -829,22 +925,19 @@ export function HunterWorkspace({
                           className="px-4 py-3"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <select
+                          <CustomSelect
                             value={lead.crm_status}
-                            onChange={(e) =>
-                              handleChangeCrmStatus(
-                                lead.id,
-                                e.target.value as CrmStatus
-                              )
+                            onChange={(val) =>
+                              handleChangeCrmStatus(lead.id, val as CrmStatus)
                             }
-                            className="rounded-md border border-[#D6C3A8] bg-[#EFE4D2] px-2 py-1 text-xs font-semibold text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
-                          >
-                            {CRM_STAGES.map((s) => (
-                              <option key={s.key} value={s.key}>
-                                {s.label}
-                              </option>
-                            ))}
-                          </select>
+                            ariaLabel="Etapa CRM del lead"
+                            className="w-[132px]"
+                            options={CRM_STAGES.map((s) => ({
+                              value: s.key,
+                              label: s.label,
+                              dotClass: s.dotClass,
+                            }))}
+                          />
                         </td>
                         <td
                           className="px-4 py-3 text-right"
@@ -915,30 +1008,29 @@ export function HunterWorkspace({
         )}
       </main>
 
-      {/* Footer Minimalista tipo Status Bar SaaS (Linear / Supabase style) */}
+      {/* Footer Minimalista tipo Status Bar SaaS */}
       <footer className="mt-auto border-t border-[#D6C3A8] bg-[#E8D9C3]/80">
-        <div className="mx-auto flex max-w-[1380px] flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-[11px] text-[#6B5649]">
+        <div className="mx-auto flex w-full flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-[11px] text-[#6B5649] lg:px-8">
           <div className="flex items-center gap-2">
             <LeadHunterLogo size={16} />
             <span className="font-semibold text-[#2A1E17]">LeadHunter</span>
-            <span>·</span>
-            <span>WaveFrame Studio</span>
             <span className="font-mono text-[10px] text-[#6B5649]/80">v1.0</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
-              Supabase activo
-            </span>
-            <span>·</span>
-            <span className="font-medium text-[#2A1E17]">
-              Fuente: {hasGooglePlacesKey ? "Google Places API" : "Modo Demo"}
-            </span>
             <span>·</span>
             <span className="font-mono tabular-nums">
-              {leads.length} leads en vista
+              {leads.length} prospectos · {opportunityCount} oportunidades
             </span>
+          </div>
+
+          <div className="flex items-center gap-1">
+            <span>Desarrollado por</span>
+            <a
+              href={agencyUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="font-bold text-[#2A1E17] underline decoration-[#FF5A4E]/70 underline-offset-2 transition hover:text-[#FF5A4E]"
+            >
+              WaveFrame Studio
+            </a>
           </div>
         </div>
       </footer>

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X, Plus, Trash2, MessageCircle, Mail, Loader2 } from "lucide-react";
 import type { Template } from "@/types/lead";
+import { CustomSelect } from "./CustomSelect";
 
 interface Props {
   isOpen: boolean;
@@ -173,16 +174,15 @@ export function TemplatesModal({
               <label className="mb-1 block text-xs font-medium text-[#6B5649]">
                 Canal
               </label>
-              <select
+              <CustomSelect
                 value={channel}
-                onChange={(e) =>
-                  setChannel(e.target.value as "WHATSAPP" | "EMAIL")
-                }
-                className="w-full rounded-lg border border-[#D8C6AC] bg-[#EFE4D2]/60 px-3 py-1.5 text-xs text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
-              >
-                <option value="WHATSAPP">WhatsApp</option>
-                <option value="EMAIL">Email</option>
-              </select>
+                onChange={(val) => setChannel(val as "WHATSAPP" | "EMAIL")}
+                options={[
+                  { value: "WHATSAPP", label: "WhatsApp" },
+                  { value: "EMAIL", label: "Email" },
+                ]}
+                ariaLabel="Canal de plantilla"
+              />
             </div>
 
             {channel === "EMAIL" && (

@@ -28,6 +28,7 @@ import {
   interpolateTemplate,
 } from "@/lib/outreach/interpolate";
 import { buildWhatsAppUrl } from "@/lib/hunter/phone";
+import { CustomSelect } from "./CustomSelect";
 
 interface Props {
   lead: Lead | null;
@@ -346,17 +347,15 @@ export function LeadDetailDrawer({
 
             <div className="mt-3 space-y-2.5">
               {channelTemplates.length > 0 && (
-                <select
+                <CustomSelect
                   value={selectedTemplateId}
-                  onChange={(e) => handleTemplateChange(e.target.value)}
-                  className="w-full rounded-lg border border-[#D8C6AC] bg-[#EFE4D2]/70 px-2.5 py-1.5 text-xs font-medium text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
-                >
-                  {channelTemplates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      Plantilla: {t.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleTemplateChange}
+                  options={channelTemplates.map((t) => ({
+                    value: t.id,
+                    label: t.name,
+                  }))}
+                  ariaLabel="Seleccionar plantilla"
+                />
               )}
 
               {outreachChannel === "EMAIL" && (
@@ -514,17 +513,17 @@ export function LeadDetailDrawer({
               <label className="mb-1 block text-xs font-semibold text-[#2A1E17]">
                 Etapa en el Pipeline CRM
               </label>
-              <select
+              <CustomSelect
                 value={crmStatus}
-                onChange={(e) => setCrmStatus(e.target.value as CrmStatus)}
-                className="w-full rounded-lg border border-[#D8C6AC] bg-[#F7F0E4] px-3 py-2 text-sm text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
-              >
-                {CRM_STAGES.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setCrmStatus(val as CrmStatus)}
+                size="md"
+                options={CRM_STAGES.map((s) => ({
+                  value: s.key,
+                  label: s.label,
+                  dotClass: s.dotClass,
+                }))}
+                ariaLabel="Etapa en el Pipeline CRM"
+              />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
