@@ -22,11 +22,15 @@ import {
   LayoutGrid,
   Table2,
   SlidersHorizontal,
+  FileText,
+  Download,
+  Send,
 } from "lucide-react";
-import type { Campaign, CrmStatus, Lead } from "@/types/lead";
+import type { Campaign, CrmStatus, Lead, Template } from "@/types/lead";
 import { CRM_STAGES, WEBSITE_STATUS_META } from "@/lib/crm/constants";
 import { LeadKanban } from "./LeadKanban";
 import { LeadDetailDrawer } from "./LeadDetailDrawer";
+import { TemplatesModal } from "./TemplatesModal";
 
 interface Props {
   hasGooglePlacesKey: boolean;
@@ -57,7 +61,9 @@ export function HunterWorkspace({
   // Data state
   const [leads, setLeads] = useState<Lead[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [templates, setTemplates] = useState<Template[]>([]);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
 
   // View & Filters state
   const [viewMode, setViewMode] = useState<"table" | "kanban">("table");
@@ -69,18 +75,40 @@ export function HunterWorkspace({
   const [onlyWithEmail, setOnlyWithEmail] = useState(false);
   const [onlyWithWhatsApp, setOnlyWithWhatsApp] = useState(false);
 
+  const buildFilterParams = useCallback(() => {
+    const params = new URLSearchParams();
+    if (websiteFilter !== "ALL") params.set("websiteStatus", websiteFilter);
+    if (crmFilter !== "ALL") params.set("crmStatus", crmFilter);
+    if (campaignFilter !== "ALL") params.set("campaignId", campaignFilter);
+    if (minScore !== "0") params.set("minScore", minScore);
+    if (searchQuery.trim()) params.set("search", searchQuery.trim());
+    if (onlyWithEmail) params.set("hasEmail", "true");
+    if (onlyWithWhatsApp) params.set("hasWhatsApp", "true");
+    return params;
+  }, [
+    websiteFilter,
+    crmFilter,
+    campaignFilter,
+    minScore,
+    searchQuery,
+    onlyWithEmail,
+    onlyWithWhatsApp,
+  ]);
+
+  const fetchTemplates = useCallback(async () => {
+    try {
+      const res = await fetch("/api/templates");
+      const json = await res.json();
+      if (res.ok) setTemplates(json.templates ?? []);
+    } catch {
+      // Silencioso
+    }
+  }, []);
+
   const fetchWorkspaceData = useCallback(async () => {
     setIsLoadingData(true);
     try {
-      const params = new URLSearchParams();
-      if (websiteFilter !== "ALL") params.set("websiteStatus", websiteFilter);
-      if (crmFilter !== "ALL") params.set("crmStatus", crmFilter);
-      if (campaignFilter !== "ALL") params.set("campaignId", campaignFilter);
-      if (minScore !== "0") params.set("minScore", minScore);
-      if (searchQuery.trim()) params.set("search", searchQuery.trim());
-      if (onlyWithEmail) params.set("hasEmail", "true");
-      if (onlyWithWhatsApp) params.set("hasWhatsApp", "true");
-
+      const params = buildFilterParams();
       const [leadsRes, campaignsRes] = await Promise.all([
         fetch(`/api/leads?${params.toString()}`),
         fetch("/api/campaigns"),
@@ -96,15 +124,11 @@ export function HunterWorkspace({
     } finally {
       setIsLoadingData(false);
     }
-  }, [
-    websiteFilter,
-    crmFilter,
-    campaignFilter,
-    minScore,
-    searchQuery,
-    onlyWithEmail,
-    onlyWithWhatsApp,
-  ]);
+  }, [buildFilterParams]);
+
+  useEffect(() => {
+    fetchTemplates();
+  }, [fetchTemplates]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -201,7 +225,6 @@ export function HunterWorkspace({
   }
 
   async function handleChangeCrmStatus(leadId: string, newStatus: CrmStatus) {
-    // Actualización optimista
     const previous = leads;
     setLeads((prev) =>
       prev.map((l) => (l.id === leadId ? { ...l, crm_status: newStatus } : l))
@@ -233,6 +256,11 @@ export function HunterWorkspace({
     }
   }
 
+  function handleExportCsv() {
+    const params = buildFilterParams();
+    window.location.href = `/api/leads/export?${params.toString()}`;
+  }
+
   function handleLeadUpdated(updated: Lead) {
     setLeads((prev) => prev.map((l) => (l.id === updated.id ? updated : l)));
     setSelectedLead(updated);
@@ -257,7 +285,7 @@ export function HunterWorkspace({
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-zinc-800/80 bg-zinc-950/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-4">
           <div className="flex items-center gap-2.5">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-500/15 ring-1 ring-emerald-500/30">
               <Target className="h-5 w-5 text-emerald-400" />
@@ -272,20 +300,39 @@ export function HunterWorkspace({
             </div>
           </div>
 
-          <div className="flex items-center gap-3 text-xs">
-            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-400 sm:inline-flex">
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setIsTemplatesOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 font-medium text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-300"
+            >
+              <FileText className="h-3.5 w-3.5" />
+              Plantillas ({templates.length})
+            </button>
+
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              disabled={leads.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-1.5 font-medium text-zinc-200 transition hover:border-sky-500/40 hover:text-sky-300 disabled:opacity-40"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Exportar CSV
+            </button>
+
+            <span className="hidden items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-400 md:inline-flex">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              Supabase Conectado
+              Supabase
             </span>
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-medium ${
+              className={`hidden items-center gap-1.5 rounded-full border px-3 py-1 font-medium sm:inline-flex ${
                 hasGooglePlacesKey
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
                   : "border-sky-500/30 bg-sky-500/10 text-sky-300"
               }`}
             >
               <Sparkles className="h-3.5 w-3.5" />
-              {hasGooglePlacesKey ? "Google Places API" : "Modo Demo Activo"}
+              {hasGooglePlacesKey ? "Google Places" : "Modo Demo"}
             </span>
           </div>
         </div>
@@ -739,26 +786,18 @@ export function HunterWorkspace({
                         >
                           <div className="flex flex-col gap-1 text-xs">
                             {lead.normalized_phone ? (
-                              <a
-                                href={`https://wa.me/${lead.normalized_phone}`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex w-fit items-center gap-1.5 text-emerald-400 hover:underline"
-                              >
+                              <span className="inline-flex w-fit items-center gap-1.5 text-emerald-400">
                                 <MessageCircle className="h-3.5 w-3.5" />
                                 +{lead.normalized_phone}
-                              </a>
+                              </span>
                             ) : (
                               <span className="text-zinc-500">Sin teléfono</span>
                             )}
                             {lead.email ? (
-                              <a
-                                href={`mailto:${lead.email}`}
-                                className="inline-flex w-fit items-center gap-1.5 text-violet-300 hover:underline"
-                              >
+                              <span className="inline-flex w-fit items-center gap-1.5 text-violet-300">
                                 <Mail className="h-3.5 w-3.5" />
                                 {lead.email}
-                              </a>
+                              </span>
                             ) : (
                               <span className="text-zinc-500">Sin email</span>
                             )}
@@ -789,20 +828,30 @@ export function HunterWorkspace({
                           className="px-4 py-3 text-right"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <button
-                            type="button"
-                            onClick={() => handleSingleAudit(lead.id)}
-                            disabled={isRowAuditing}
-                            title="Auditar web y buscar email"
-                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 transition hover:border-violet-500/50 hover:text-violet-300 disabled:opacity-50"
-                          >
-                            {isRowAuditing ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            ) : (
-                              <ScanSearch className="h-3.5 w-3.5" />
-                            )}
-                            Auditar
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedLead(lead)}
+                              title="Enviar WhatsApp o Email con plantilla"
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30 transition hover:bg-emerald-500/25"
+                            >
+                              <Send className="h-3 w-3" />
+                              Contactar
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleSingleAudit(lead.id)}
+                              disabled={isRowAuditing}
+                              title="Auditar web y buscar email"
+                              className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1 text-xs text-zinc-300 transition hover:border-violet-500/50 hover:text-violet-300 disabled:opacity-50"
+                            >
+                              {isRowAuditing ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <ScanSearch className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -853,12 +902,21 @@ export function HunterWorkspace({
         )}
       </main>
 
-      {/* Drawer de Detalle del Lead */}
+      {/* Drawer de Detalle + Outreach 1-Click */}
       <LeadDetailDrawer
         lead={selectedLead}
+        templates={templates}
         onClose={() => setSelectedLead(null)}
         onLeadUpdated={handleLeadUpdated}
         onLeadDeleted={handleLeadDeleted}
+      />
+
+      {/* Modal de Plantillas */}
+      <TemplatesModal
+        isOpen={isTemplatesOpen}
+        templates={templates}
+        onClose={() => setIsTemplatesOpen(false)}
+        onTemplatesChanged={fetchTemplates}
       />
     </div>
   );
