@@ -86,3 +86,69 @@ export function buildWhatsAppUrl(normalizedPhone: string, message?: string): str
   if (!message) return base;
   return `${base}?text=${encodeURIComponent(message)}`;
 }
+
+/**
+ * Formatea en vivo un número de WhatsApp con +, espacios y guion medio
+ * (ej: 5491148213301 -> +54 9 11 4821-3301 | 5493516123456 -> +54 9 351 612-3456)
+ */
+export function formatWhatsAppDisplay(input: string | null | undefined): string {
+  if (!input) return "";
+  const digits = input.replace(/\D/g, "").slice(0, 15);
+  if (!digits) return "";
+
+  // Argentina móvil: +54 9 ...
+  if (digits.startsWith("549")) {
+    const rest = digits.slice(3);
+    if (!rest) return "+54 9";
+    // AMBA / Buenos Aires (código de área 11 + 4 + 4)
+    if (rest.startsWith("11")) {
+      const num = rest.slice(2);
+      if (!num) return "+54 9 11";
+      if (num.length <= 4) return `+54 9 11 ${num}`;
+      return `+54 9 11 ${num.slice(0, 4)}-${num.slice(4, 8)}`;
+    }
+    // Interior Argentina (código de área de 3 dígitos + 3 + 4, ej: 351, 341)
+    if (rest.length <= 3) return `+54 9 ${rest}`;
+    const area = rest.slice(0, 3);
+    const num = rest.slice(3);
+    if (num.length <= 3) return `+54 9 ${area} ${num}`;
+    return `+54 9 ${area} ${num.slice(0, 3)}-${num.slice(3, 7)}`;
+  }
+
+  // Argentina sin el 9 todavía
+  if (digits.startsWith("54")) {
+    const rest = digits.slice(2);
+    if (!rest) return "+54";
+    if (rest.length <= 2) return `+54 ${rest}`;
+    const area = rest.slice(0, 2);
+    const num = rest.slice(2);
+    if (num.length <= 4) return `+54 ${area} ${num}`;
+    return `+54 ${area} ${num.slice(0, 4)}-${num.slice(4, 8)}`;
+  }
+
+  // USA / Canadá (+1 XXX XXX-XXXX)
+  if (digits.startsWith("1")) {
+    const rest = digits.slice(1);
+    if (!rest) return "+1";
+    if (rest.length <= 3) return `+1 ${rest}`;
+    if (rest.length <= 6) return `+1 ${rest.slice(0, 3)} ${rest.slice(3)}`;
+    return `+1 ${rest.slice(0, 3)} ${rest.slice(3, 6)}-${rest.slice(6, 10)}`;
+  }
+
+  // Uruguay (+598 XX XXX-XXX)
+  if (digits.startsWith("598")) {
+    const rest = digits.slice(3);
+    if (!rest) return "+598";
+    if (rest.length <= 2) return `+598 ${rest}`;
+    if (rest.length <= 5) return `+598 ${rest.slice(0, 2)} ${rest.slice(2)}`;
+    return `+598 ${rest.slice(0, 2)} ${rest.slice(2, 5)}-${rest.slice(5, 8)}`;
+  }
+
+  // Otros países de 2 dígitos (MX 52, ES 34, CO 57, CL 56, etc.)
+  if (digits.length <= 2) return `+${digits}`;
+  const cc = digits.slice(0, 2);
+  const rest = digits.slice(2);
+  if (rest.length <= 2) return `+${cc} ${rest}`;
+  if (rest.length <= 6) return `+${cc} ${rest.slice(0, 2)} ${rest.slice(2)}`;
+  return `+${cc} ${rest.slice(0, 2)} ${rest.slice(2, 6)}-${rest.slice(6, 10)}`;
+}

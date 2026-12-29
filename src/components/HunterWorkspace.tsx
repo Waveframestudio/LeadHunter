@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import type { Campaign, CrmStatus, Lead, Template } from "@/types/lead";
 import { CRM_STAGES, WEBSITE_STATUS_META } from "@/lib/crm/constants";
+import { formatWhatsAppDisplay } from "@/lib/hunter/phone";
 import { LeadHunterLogo } from "./LeadHunterLogo";
 import { LeadKanban } from "./LeadKanban";
 import { LeadDetailDrawer } from "./LeadDetailDrawer";
@@ -1012,7 +1013,7 @@ export function HunterWorkspace({
                             {lead.normalized_phone ? (
                               <span className="inline-flex w-fit items-center gap-1.5 font-mono text-[11px] font-medium text-[#2A1E17]">
                                 <MessageCircle className="h-3.5 w-3.5 text-emerald-700" />
-                                +{lead.normalized_phone}
+                                {formatWhatsAppDisplay(lead.normalized_phone)}
                               </span>
                             ) : (
                               <span className="text-[#6B5649]/55">—</span>

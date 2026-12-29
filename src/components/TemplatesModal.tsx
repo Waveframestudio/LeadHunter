@@ -72,6 +72,21 @@ export function TemplatesModal({
     return templates.filter((t) => t.channel === channelFilter);
   }, [templates, channelFilter]);
 
+  // Bloquear scroll del body y cerrar con Escape
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    function handleKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") onClose();
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+
   // Seleccionar la primera plantilla al abrir el modal
   useEffect(() => {
     if (!isOpen) return;
