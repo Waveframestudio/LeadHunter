@@ -9,44 +9,44 @@ export const CRM_STAGES: Array<{
   {
     key: "NEW",
     label: "Nuevo",
-    dotClass: "bg-zinc-400",
-    badgeClass: "bg-zinc-800 text-zinc-300 border-zinc-700",
+    dotClass: "bg-[#B8A48E]",
+    badgeClass: "bg-[#EFE4D2] text-[#2A1E17] border-[#D8C6AC]",
   },
   {
     key: "QUALIFIED",
     label: "Calificado",
-    dotClass: "bg-emerald-400",
-    badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+    dotClass: "bg-[#FF5A4E]",
+    badgeClass: "bg-[#FF5A4E]/15 text-[#B53027] border-[#FF5A4E]/35",
   },
   {
     key: "CONTACTED",
     label: "Contactado",
-    dotClass: "bg-sky-400",
-    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+    dotClass: "bg-sky-500",
+    badgeClass: "bg-sky-500/15 text-sky-900 border-sky-600/30",
   },
   {
     key: "REPLIED",
     label: "Respondió",
-    dotClass: "bg-violet-400",
-    badgeClass: "bg-violet-500/15 text-violet-300 border-violet-500/30",
+    dotClass: "bg-amber-500",
+    badgeClass: "bg-amber-500/20 text-amber-950 border-amber-600/30",
   },
   {
     key: "PROPOSAL",
     label: "Propuesta",
-    dotClass: "bg-amber-400",
-    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    dotClass: "bg-purple-500",
+    badgeClass: "bg-purple-500/15 text-purple-950 border-purple-600/30",
   },
   {
     key: "WON",
     label: "Ganado",
-    dotClass: "bg-green-400",
-    badgeClass: "bg-green-500/20 text-green-300 border-green-500/40",
+    dotClass: "bg-emerald-600",
+    badgeClass: "bg-emerald-600/15 text-emerald-950 border-emerald-700/30",
   },
   {
     key: "DISCARDED",
     label: "Descartado",
-    dotClass: "bg-red-400",
-    badgeClass: "bg-red-500/10 text-red-300 border-red-500/30",
+    dotClass: "bg-stone-500",
+    badgeClass: "bg-stone-500/15 text-stone-700 border-stone-500/30",
   },
 ];
 
@@ -60,22 +60,22 @@ export const WEBSITE_STATUS_META: Record<
 > = {
   NO_WEBSITE: {
     label: "Sin Web",
-    badgeClass: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
+    badgeClass: "bg-[#FF5A4E]/15 text-[#B53027] border-[#FF5A4E]/35",
   },
   SOCIAL_ONLY: {
     label: "Solo Redes",
-    badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+    badgeClass: "bg-amber-500/20 text-amber-950 border-amber-600/35",
   },
   BROKEN_OR_OUTDATED: {
     label: "Web Deficiente",
-    badgeClass: "bg-orange-500/15 text-orange-300 border-orange-500/30",
+    badgeClass: "bg-orange-500/20 text-orange-950 border-orange-600/35",
   },
   PENDING: {
     label: "Por Auditar",
-    badgeClass: "bg-sky-500/15 text-sky-300 border-sky-500/30",
+    badgeClass: "bg-[#2A1E17]/10 text-[#2A1E17] border-[#2A1E17]/20",
   },
   VALID_WEBSITE: {
     label: "Web OK",
-    badgeClass: "bg-zinc-700/40 text-zinc-400 border-zinc-700",
+    badgeClass: "bg-emerald-600/15 text-emerald-950 border-emerald-700/30",
   },
 };

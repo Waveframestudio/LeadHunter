@@ -53,21 +53,21 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
               onDragOver={(e) => handleDragOver(e, stage.key)}
               onDragLeave={() => setDragOverStage(null)}
               onDrop={(e) => handleDrop(e, stage.key)}
-              className={`flex w-72 shrink-0 flex-col rounded-xl border transition ${
+              className={`flex w-72 shrink-0 flex-col overflow-hidden rounded-xl border transition ${
                 isDropTarget
-                  ? "border-emerald-500/70 bg-emerald-500/5"
-                  : "border-zinc-800 bg-zinc-950/60"
+                  ? "border-[#FF5A4E] bg-[#FF5A4E]/10"
+                  : "border-[#D8C6AC] bg-[#EFE4D2]/70"
               }`}
             >
-              {/* Column header */}
-              <div className="flex items-center justify-between border-b border-zinc-800/80 px-3.5 py-3">
+              {/* Column header (30% Espresso Bark) */}
+              <div className="flex items-center justify-between bg-[#2A1E17] px-3.5 py-3 text-[#EFE4D2]">
                 <div className="flex items-center gap-2">
                   <span className={`h-2 w-2 rounded-full ${stage.dotClass}`} />
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-200">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide">
                     {stage.label}
                   </h3>
                 </div>
-                <span className="rounded-full bg-zinc-800 px-2 py-0.5 font-mono text-[11px] font-semibold text-zinc-300">
+                <span className="rounded-full bg-[#3D2C22] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#EFE4D2]">
                   {stageLeads.length}
                 </span>
               </div>
@@ -75,7 +75,7 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
               {/* Cards */}
               <div className="flex min-h-[260px] flex-col gap-2.5 p-2.5">
                 {stageLeads.length === 0 ? (
-                  <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-zinc-800/80 p-4 text-center text-xs text-zinc-600">
+                  <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[#D8C6AC] p-4 text-center text-xs text-[#6B5649]">
                     Arrastrá un lead acá
                   </div>
                 ) : (
@@ -91,16 +91,16 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                           setDragOverStage(null);
                         }}
                         onClick={() => onSelectLead(lead)}
-                        className={`group cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/80 p-3 transition hover:border-zinc-600 ${
+                        className={`group cursor-pointer rounded-xl border border-[#D8C6AC] bg-[#F7F0E4] p-3 shadow-xs transition hover:border-[#2A1E17]/40 ${
                           draggedLeadId === lead.id ? "opacity-40" : ""
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-white group-hover:text-emerald-300">
+                            <p className="truncate text-sm font-semibold text-[#2A1E17] group-hover:text-[#FF5A4E]">
                               {lead.business_name}
                             </p>
-                            <p className="truncate text-[11px] text-zinc-400">
+                            <p className="truncate text-[11px] text-[#6B5649]">
                               {lead.niche} • {lead.city}
                             </p>
                           </div>
@@ -108,40 +108,40 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                             <span
                               className={`rounded px-1.5 py-0.5 font-mono text-[11px] font-bold ${
                                 lead.lead_score >= 75
-                                  ? "bg-emerald-500/20 text-emerald-400"
+                                  ? "bg-[#FF5A4E] text-white"
                                   : lead.lead_score >= 50
-                                    ? "bg-amber-500/20 text-amber-300"
-                                    : "bg-zinc-800 text-zinc-400"
+                                    ? "bg-[#2A1E17] text-[#EFE4D2]"
+                                    : "bg-[#E4D4BC] text-[#2A1E17]"
                               }`}
                             >
                               {lead.lead_score}
                             </span>
-                            <GripVertical className="h-3.5 w-3.5 text-zinc-600" />
+                            <GripVertical className="h-3.5 w-3.5 text-[#6B5649]/60" />
                           </div>
                         </div>
 
                         <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${webMeta.badgeClass}`}
+                            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${webMeta.badgeClass}`}
                           >
                             <Globe className="h-2.5 w-2.5" />
                             {webMeta.label}
                           </span>
                           {lead.google_rating && (
-                            <span className="inline-flex items-center gap-0.5 text-[11px] text-zinc-400">
-                              <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                            <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-[#6B5649]">
+                              <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
                               {lead.google_rating}
                             </span>
                           )}
                         </div>
 
-                        <div className="mt-2.5 flex items-center justify-between border-t border-zinc-800/70 pt-2 text-[11px]">
+                        <div className="mt-2.5 flex items-center justify-between border-t border-[#D8C6AC]/70 pt-2 text-[11px]">
                           <div className="flex items-center gap-2">
                             <span
                               className={
                                 lead.has_whatsapp
-                                  ? "text-emerald-400"
-                                  : "text-zinc-600"
+                                  ? "text-emerald-700"
+                                  : "text-[#B8A48E]"
                               }
                               title={
                                 lead.normalized_phone
@@ -153,7 +153,7 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                             </span>
                             <span
                               className={
-                                lead.email ? "text-violet-400" : "text-zinc-600"
+                                lead.email ? "text-[#2A1E17]" : "text-[#B8A48E]"
                               }
                               title={lead.email || "Sin Email"}
                             >
@@ -168,7 +168,7 @@ export function LeadKanban({ leads, onSelectLead, onChangeStatus }: Props) {
                               onChangeStatus(lead.id, e.target.value as CrmStatus)
                             }
                             aria-label="Cambiar etapa CRM"
-                            className="rounded border border-zinc-700 bg-zinc-950 px-1.5 py-0.5 text-[10px] text-zinc-300 focus:border-emerald-500 focus:outline-none"
+                            className="rounded border border-[#D8C6AC] bg-[#EFE4D2] px-1.5 py-0.5 text-[10px] font-medium text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
                           >
                             {CRM_STAGES.map((s) => (
                               <option key={s.key} value={s.key}>

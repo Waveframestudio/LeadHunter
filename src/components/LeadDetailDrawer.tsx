@@ -50,7 +50,6 @@ export function LeadDetailDrawer({
   const [notes, setNotes] = useState("");
   const [logs, setLogs] = useState<OutreachLog[]>([]);
 
-  // Outreach composer state
   const [outreachChannel, setOutreachChannel] = useState<"WHATSAPP" | "EMAIL">(
     "WHATSAPP"
   );
@@ -71,7 +70,6 @@ export function LeadDetailDrawer({
     [templates, outreachChannel]
   );
 
-  // Cargar datos del lead cuando cambia
   useEffect(() => {
     if (!lead) return;
     setCrmStatus(lead.crm_status);
@@ -97,7 +95,6 @@ export function LeadDetailDrawer({
     };
   }, [lead]);
 
-  // Seleccionar plantilla por defecto cuando cambia lead o canal
   useEffect(() => {
     if (!lead) return;
     const defaultTpl =
@@ -144,7 +141,6 @@ export function LeadDetailDrawer({
     setFeedback(null);
 
     try {
-      // Abrir canal externo antes/junto con el log
       if (openExternal) {
         if (outreachChannel === "WHATSAPP" && lead.normalized_phone) {
           const waUrl = buildWhatsAppUrl(lead.normalized_phone, messageText);
@@ -266,35 +262,31 @@ export function LeadDetailDrawer({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
-      <div className="flex h-full w-full max-w-xl flex-col border-l border-zinc-800 bg-zinc-950 shadow-2xl">
-        {/* Header */}
-        <div className="flex items-start justify-between border-b border-zinc-800 px-6 py-4">
+    <div className="fixed inset-0 z-50 flex justify-end bg-[#2A1E17]/55 backdrop-blur-xs">
+      <div className="flex h-full w-full max-w-xl flex-col border-l border-[#2A1E17]/20 bg-[#EFE4D2] shadow-2xl">
+        {/* Header (30% Espresso Bark) */}
+        <div className="flex items-start justify-between bg-[#2A1E17] px-6 py-4 text-[#EFE4D2]">
           <div className="min-w-0 pr-4">
             <div className="flex items-center gap-2">
               <span
                 className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${
                   lead.lead_score >= 75
-                    ? "bg-emerald-500/20 text-emerald-400"
-                    : lead.lead_score >= 50
-                      ? "bg-amber-500/20 text-amber-300"
-                      : "bg-zinc-800 text-zinc-400"
+                    ? "bg-[#FF5A4E] text-white"
+                    : "bg-[#3D2C22] text-[#EFE4D2]"
                 }`}
               >
                 Score {lead.lead_score}
               </span>
-              <span
-                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium ${webMeta.badgeClass}`}
-              >
-                <Globe className="h-3 w-3" />
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#3D2C22] px-2.5 py-0.5 text-[11px] font-medium text-[#EFE4D2]">
+                <Globe className="h-3 w-3 text-[#FF5A4E]" />
                 {webMeta.label}
               </span>
             </div>
             <h2 className="mt-2 truncate text-lg font-bold text-white">
               {lead.business_name}
             </h2>
-            <p className="mt-0.5 flex items-center gap-1 text-xs text-zinc-400">
-              <MapPin className="h-3.5 w-3.5 shrink-0" />
+            <p className="mt-0.5 flex items-center gap-1 text-xs text-[#EFE4D2]/75">
+              <MapPin className="h-3.5 w-3.5 shrink-0 text-[#FF5A4E]" />
               <span className="truncate">
                 {lead.address || `${lead.niche} • ${lead.city}`}
               </span>
@@ -303,35 +295,35 @@ export function LeadDetailDrawer({
 
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white"
+            className="rounded-lg p-1.5 text-[#EFE4D2]/75 hover:bg-[#3D2C22] hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Body */}
+        {/* Body (60% Desert Linen) */}
         <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {feedback && (
-            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-300">
+            <div className="rounded-lg border border-[#2A1E17]/20 bg-[#2A1E17] px-3.5 py-2 text-xs font-medium text-[#EFE4D2]">
               {feedback}
             </div>
           )}
 
           {/* Centro de Outreach 1-Click */}
-          <div className="rounded-xl border border-emerald-500/25 bg-zinc-900/70 p-4">
+          <div className="rounded-xl border border-[#D8C6AC] bg-[#F7F0E4] p-4 shadow-xs">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-400">
-                <Send className="h-3.5 w-3.5" />
+              <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#2A1E17]">
+                <Send className="h-3.5 w-3.5 text-[#FF5A4E]" />
                 Outreach 1-Click
               </h3>
-              <div className="flex rounded-lg border border-zinc-800 bg-zinc-950 p-0.5 text-xs">
+              <div className="flex rounded-lg border border-[#D8C6AC] bg-[#EFE4D2] p-0.5 text-xs">
                 <button
                   type="button"
                   onClick={() => setOutreachChannel("WHATSAPP")}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
                     outreachChannel === "WHATSAPP"
-                      ? "bg-emerald-500/20 text-emerald-300"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-[#2A1E17] text-[#EFE4D2]"
+                      : "text-[#6B5649] hover:text-[#2A1E17]"
                   }`}
                 >
                   <MessageCircle className="h-3 w-3" />
@@ -340,10 +332,10 @@ export function LeadDetailDrawer({
                 <button
                   type="button"
                   onClick={() => setOutreachChannel("EMAIL")}
-                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-medium transition ${
+                  className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 font-semibold transition ${
                     outreachChannel === "EMAIL"
-                      ? "bg-violet-500/20 text-violet-300"
-                      : "text-zinc-400 hover:text-zinc-200"
+                      ? "bg-[#2A1E17] text-[#EFE4D2]"
+                      : "text-[#6B5649] hover:text-[#2A1E17]"
                   }`}
                 >
                   <Mail className="h-3 w-3" />
@@ -357,7 +349,7 @@ export function LeadDetailDrawer({
                 <select
                   value={selectedTemplateId}
                   onChange={(e) => handleTemplateChange(e.target.value)}
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-xs text-zinc-200 focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8C6AC] bg-[#EFE4D2]/70 px-2.5 py-1.5 text-xs font-medium text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
                 >
                   {channelTemplates.map((t) => (
                     <option key={t.id} value={t.id}>
@@ -373,7 +365,7 @@ export function LeadDetailDrawer({
                   value={emailSubject}
                   onChange={(e) => setEmailSubject(e.target.value)}
                   placeholder="Asunto del email..."
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-1.5 text-xs text-white focus:border-violet-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8C6AC] bg-[#EFE4D2]/70 px-3 py-1.5 text-xs text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
                 />
               )}
 
@@ -381,7 +373,7 @@ export function LeadDetailDrawer({
                 rows={4}
                 value={messageText}
                 onChange={(e) => setMessageText(e.target.value)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-100 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#D8C6AC] bg-[#EFE4D2]/70 px-3 py-2 text-xs text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
               />
 
               <div className="flex flex-wrap items-center gap-2">
@@ -390,7 +382,7 @@ export function LeadDetailDrawer({
                     type="button"
                     disabled={!lead.normalized_phone || isSendingOutreach}
                     onClick={() => handleSendOutreach(true)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-emerald-400 disabled:opacity-40"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#FF5A4E] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#E6493D] disabled:opacity-40"
                   >
                     {isSendingOutreach ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -406,7 +398,7 @@ export function LeadDetailDrawer({
                     type="button"
                     disabled={!lead.email || isSendingOutreach}
                     onClick={() => handleSendOutreach(true)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-violet-500 px-3 py-2 text-xs font-semibold text-white transition hover:bg-violet-400 disabled:opacity-40"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#FF5A4E] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#E6493D] disabled:opacity-40"
                   >
                     {isSendingOutreach ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -423,11 +415,11 @@ export function LeadDetailDrawer({
                   type="button"
                   onClick={handleCopyMessage}
                   title="Copiar mensaje al portapapeles"
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-xs text-zinc-300 hover:bg-zinc-800"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#2A1E17]/25 bg-[#EFE4D2] px-3 py-2 text-xs font-medium text-[#2A1E17] hover:bg-[#E4D4BC]"
                 >
                   {copied ? (
                     <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
+                      <Check className="h-3.5 w-3.5 text-emerald-700" />
                       Copiado
                     </>
                   ) : (
@@ -442,9 +434,9 @@ export function LeadDetailDrawer({
           </div>
 
           {/* Diagnóstico Técnico */}
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+          <div className="rounded-xl border border-[#D8C6AC] bg-[#F7F0E4] p-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-xs font-semibold uppercase tracking-wide text-zinc-400">
+              <h3 className="text-xs font-bold uppercase tracking-wide text-[#6B5649]">
                 Diagnóstico Digital
               </h3>
               <div className="flex items-center gap-3">
@@ -453,7 +445,7 @@ export function LeadDetailDrawer({
                     href={lead.google_maps_url}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-xs text-zinc-400 hover:text-white"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#6B5649] hover:text-[#2A1E17]"
                   >
                     <ExternalLink className="h-3 w-3" />
                     Maps
@@ -463,7 +455,7 @@ export function LeadDetailDrawer({
                   type="button"
                   onClick={handleReAudit}
                   disabled={isAuditing}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-violet-300 hover:text-violet-200 disabled:opacity-50"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#FF5A4E] hover:underline disabled:opacity-50"
                 >
                   {isAuditing ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -475,29 +467,29 @@ export function LeadDetailDrawer({
               </div>
             </div>
 
-            <p className="mt-2 text-xs text-zinc-300">
+            <p className="mt-2 text-xs text-[#2A1E17]">
               {lead.audit_notes || "Sin diagnóstico registrado todavía."}
             </p>
 
             <div className="mt-3 flex flex-wrap items-center gap-2 text-[11px]">
               {lead.google_rating && (
-                <span className="inline-flex items-center gap-1 rounded bg-zinc-800 px-2 py-0.5 text-zinc-200">
-                  <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
+                <span className="inline-flex items-center gap-1 rounded bg-[#EFE4D2] px-2 py-0.5 font-medium text-[#2A1E17]">
+                  <Star className="h-3 w-3 fill-amber-500 text-amber-500" />
                   {lead.google_rating} ({lead.google_reviews_count} reseñas)
                 </span>
               )}
               {lead.has_ssl === true && (
-                <span className="inline-flex items-center gap-1 rounded bg-emerald-500/10 px-2 py-0.5 text-emerald-400">
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-600/15 px-2 py-0.5 font-medium text-emerald-900">
                   <ShieldCheck className="h-3 w-3" /> HTTPS OK
                 </span>
               )}
               {lead.has_ssl === false && (
-                <span className="inline-flex items-center gap-1 rounded bg-red-500/15 px-2 py-0.5 text-red-300">
+                <span className="inline-flex items-center gap-1 rounded bg-[#FF5A4E]/15 px-2 py-0.5 font-medium text-[#B53027]">
                   <ShieldAlert className="h-3 w-3" /> Sin SSL
                 </span>
               )}
               {lead.is_mobile_friendly === false && (
-                <span className="inline-flex items-center gap-1 rounded bg-orange-500/15 px-2 py-0.5 text-orange-300">
+                <span className="inline-flex items-center gap-1 rounded bg-orange-500/20 px-2 py-0.5 font-medium text-orange-950">
                   <Smartphone className="h-3 w-3" /> No Mobile
                 </span>
               )}
@@ -508,7 +500,7 @@ export function LeadDetailDrawer({
                 href={lead.website_url}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-2 inline-flex max-w-full items-center gap-1 truncate text-xs text-sky-400 hover:underline"
+                className="mt-2 inline-flex max-w-full items-center gap-1 truncate text-xs font-medium text-[#2A1E17] underline decoration-[#FF5A4E]/60 hover:text-[#FF5A4E]"
               >
                 <Globe className="h-3 w-3 shrink-0" />
                 <span className="truncate">{lead.website_url}</span>
@@ -519,13 +511,13 @@ export function LeadDetailDrawer({
           {/* Formulario de edición CRM */}
           <form onSubmit={handleSave} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-300">
+              <label className="mb-1 block text-xs font-semibold text-[#2A1E17]">
                 Etapa en el Pipeline CRM
               </label>
               <select
                 value={crmStatus}
                 onChange={(e) => setCrmStatus(e.target.value as CrmStatus)}
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#D8C6AC] bg-[#F7F0E4] px-3 py-2 text-sm text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
               >
                 {CRM_STAGES.map((s) => (
                   <option key={s.key} value={s.key}>
@@ -537,7 +529,7 @@ export function LeadDetailDrawer({
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-300">
+                <label className="mb-1 block text-xs font-semibold text-[#2A1E17]">
                   Teléfono / WhatsApp
                 </label>
                 <input
@@ -545,11 +537,11 @@ export function LeadDetailDrawer({
                   value={phoneRaw}
                   onChange={(e) => setPhoneRaw(e.target.value)}
                   placeholder="+54 9 11 ..."
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8C6AC] bg-[#F7F0E4] px-3 py-2 text-sm text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-300">
+                <label className="mb-1 block text-xs font-semibold text-[#2A1E17]">
                   Email
                 </label>
                 <input
@@ -557,13 +549,13 @@ export function LeadDetailDrawer({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="contacto@negocio.com"
-                  className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+                  className="w-full rounded-lg border border-[#D8C6AC] bg-[#F7F0E4] px-3 py-2 text-sm text-[#2A1E17] focus:border-[#FF5A4E] focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-300">
+              <label className="mb-1 block text-xs font-semibold text-[#2A1E17]">
                 Notas comerciales / Seguimiento
               </label>
               <textarea
@@ -571,7 +563,7 @@ export function LeadDetailDrawer({
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
                 placeholder="Ej: Hablé con el dueño, le interesa landing + turnos online..."
-                className="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-emerald-500 focus:outline-none"
+                className="w-full rounded-lg border border-[#D8C6AC] bg-[#F7F0E4] px-3 py-2 text-sm text-[#2A1E17] placeholder-[#6B5649]/60 focus:border-[#FF5A4E] focus:outline-none"
               />
             </div>
 
@@ -579,7 +571,7 @@ export function LeadDetailDrawer({
               <button
                 type="submit"
                 disabled={isSaving}
-                className="inline-flex items-center gap-2 rounded-lg bg-zinc-100 px-4 py-2 text-xs font-semibold text-zinc-950 transition hover:bg-white disabled:opacity-50"
+                className="inline-flex items-center gap-2 rounded-lg bg-[#2A1E17] px-4 py-2 text-xs font-semibold text-[#EFE4D2] transition hover:bg-[#3D2C22] disabled:opacity-50"
               >
                 {isSaving ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -593,7 +585,7 @@ export function LeadDetailDrawer({
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs text-red-400 hover:bg-red-500/10"
+                  className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#B53027] hover:bg-[#FF5A4E]/15"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Eliminar
@@ -603,7 +595,7 @@ export function LeadDetailDrawer({
                   type="button"
                   onClick={handleDelete}
                   disabled={isDeleting}
-                  className="inline-flex items-center gap-1 rounded-lg bg-red-500/20 px-3 py-1.5 text-xs font-semibold text-red-300 ring-1 ring-red-500/40 hover:bg-red-500/30"
+                  className="inline-flex items-center gap-1 rounded-lg bg-[#FF5A4E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#E6493D]"
                 >
                   {isDeleting ? "Eliminando..." : "¿Confirmar borrado?"}
                 </button>
@@ -612,13 +604,13 @@ export function LeadDetailDrawer({
           </form>
 
           {/* Historial de Outreach */}
-          <div className="border-t border-zinc-800 pt-4">
-            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-zinc-400">
+          <div className="border-t border-[#D8C6AC] pt-4">
+            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[#6B5649]">
               <Clock className="h-3.5 w-3.5" />
               Historial de Contacto ({logs.length})
             </h3>
             {logs.length === 0 ? (
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-[#6B5649]">
                 Aún no registraste mensajes enviados a este lead.
               </p>
             ) : (
@@ -626,10 +618,10 @@ export function LeadDetailDrawer({
                 {logs.map((log) => (
                   <div
                     key={log.id}
-                    className="rounded-lg border border-zinc-800 bg-zinc-900/50 p-2.5 text-xs"
+                    className="rounded-lg border border-[#D8C6AC] bg-[#F7F0E4] p-2.5 text-xs"
                   >
-                    <div className="flex items-center justify-between text-zinc-400">
-                      <span className="font-semibold text-emerald-300">
+                    <div className="flex items-center justify-between text-[#6B5649]">
+                      <span className="font-bold text-[#2A1E17]">
                         {log.channel}
                       </span>
                       <span>
@@ -637,7 +629,7 @@ export function LeadDetailDrawer({
                       </span>
                     </div>
                     {log.message_sent && (
-                      <p className="mt-1 whitespace-pre-wrap text-zinc-300">
+                      <p className="mt-1 whitespace-pre-wrap text-[#2A1E17]/90">
                         {log.message_sent}
                       </p>
                     )}
