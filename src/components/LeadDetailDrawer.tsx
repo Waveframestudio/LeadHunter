@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
   Globe,
@@ -159,9 +160,7 @@ export function LeadDetailDrawer({
     }
   }, [lead, outreachChannel, channelTemplates]);
 
-  if (!lead) return null;
-
-  const webMeta = WEBSITE_STATUS_META[lead.website_status];
+  const webMeta = lead ? WEBSITE_STATUS_META[lead.website_status] : null;
 
   function handleTemplateChange(templateId: string) {
     setSelectedTemplateId(templateId);
@@ -302,14 +301,26 @@ export function LeadDetailDrawer({
   }
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex justify-end bg-[#2A1E17]/55 backdrop-blur-xs"
-    >
-      <aside
-        onClick={(e) => e.stopPropagation()}
-        className="flex h-full w-full max-w-[540px] flex-col border-l border-[#2A1E17]/20 bg-[#F7F0E4] shadow-2xl"
-      >
+    <AnimatePresence>
+      {lead && webMeta && (
+        <motion.div
+          key="lead-drawer-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18, ease: "easeOut" }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex justify-end bg-[#2A1E17]/55 backdrop-blur-xs"
+        >
+          <motion.aside
+            key="lead-drawer-panel"
+            initial={{ x: "100%" }}
+            animate={{ x: 0 }}
+            exit={{ x: "100%" }}
+            transition={{ duration: 0.21, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-full w-full max-w-[540px] flex-col border-l border-[#2A1E17]/20 bg-[#F7F0E4] shadow-2xl"
+          >
         {/* Header Editorial — Espresso Bark (#2A1E17) */}
         <div className="flex items-start justify-between bg-[#2A1E17] px-6 py-4 text-[#EFE4D2]">
           <div className="min-w-0 pr-4">
@@ -693,7 +704,9 @@ export function LeadDetailDrawer({
             )}
           </section>
         </div>
-      </aside>
-    </div>
+          </motion.aside>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

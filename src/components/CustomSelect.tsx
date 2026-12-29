@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { ChevronDown, Check } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 
 export interface SelectOption {
   value: string;
@@ -86,45 +87,51 @@ export function CustomSelect({
         />
       </button>
 
-      {open && (
-        <div
-          onClick={(e) => e.stopPropagation()}
-          className={`absolute z-50 mt-1 max-h-60 min-w-full overflow-y-auto rounded-lg border border-[#D6C3A8] bg-[#F7F0E4] p-1 shadow-lg shadow-[#2A1E17]/10 ${
-            align === "right" ? "right-0" : "left-0"
-          }`}
-        >
-          {options.map((opt) => {
-            const isSelected = opt.value === value;
-            return (
-              <button
-                key={opt.value}
-                type="button"
-                onClick={() => {
-                  onChange(opt.value);
-                  setOpen(false);
-                }}
-                className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition ${
-                  isSelected
-                    ? "bg-[#2A1E17] font-semibold text-[#EFE4D2]"
-                    : "font-medium text-[#2A1E17] hover:bg-[#EFE4D2]"
-                }`}
-              >
-                <span className="flex min-w-0 items-center gap-2 truncate">
-                  {opt.dotClass && (
-                    <span
-                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${opt.dotClass}`}
-                    />
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            initial={{ opacity: 0, y: -4, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: 0.13, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className={`absolute z-50 mt-1 max-h-60 min-w-full overflow-y-auto rounded-lg border border-[#D6C3A8] bg-[#F7F0E4] p-1 shadow-lg shadow-[#2A1E17]/10 ${
+              align === "right" ? "right-0" : "left-0"
+            }`}
+          >
+            {options.map((opt) => {
+              const isSelected = opt.value === value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(opt.value);
+                    setOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-xs transition ${
+                    isSelected
+                      ? "bg-[#2A1E17] font-semibold text-[#EFE4D2]"
+                      : "font-medium text-[#2A1E17] hover:bg-[#EFE4D2]"
+                  }`}
+                >
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    {opt.dotClass && (
+                      <span
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${opt.dotClass}`}
+                      />
+                    )}
+                    <span className="truncate">{opt.label}</span>
+                  </span>
+                  {isSelected && (
+                    <Check className="h-3 w-3 shrink-0 text-[#FF5A4E]" />
                   )}
-                  <span className="truncate">{opt.label}</span>
-                </span>
-                {isSelected && (
-                  <Check className="h-3 w-3 shrink-0 text-[#FF5A4E]" />
-                )}
-              </button>
-            );
-          })}
-        </div>
-      )}
+                </button>
+              );
+            })}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

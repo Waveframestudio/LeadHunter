@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
   Plus,
@@ -103,8 +104,6 @@ export function TemplatesModal({
     el.style.height = "auto";
     el.style.height = `${Math.max(120, el.scrollHeight)}px`;
   }, [body, isOpen, editingId]);
-
-  if (!isOpen) return null;
 
   function selectTemplate(tpl: Template) {
     setEditingId(tpl.id);
@@ -212,14 +211,26 @@ export function TemplatesModal({
   }
 
   return (
-    <div
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1E17]/60 p-4 backdrop-blur-xs"
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="flex h-[84vh] max-h-[760px] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2A1E17]/20 bg-[#F7F0E4] shadow-2xl"
-      >
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          key="templates-backdrop"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16, ease: "easeOut" }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1E17]/60 p-4 backdrop-blur-xs"
+        >
+          <motion.div
+            key="templates-dialog"
+            initial={{ opacity: 0, scale: 0.97, y: 8 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 6 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            onClick={(e) => e.stopPropagation()}
+            className="flex h-[84vh] max-h-[760px] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-[#2A1E17]/20 bg-[#F7F0E4] shadow-2xl"
+          >
         {/* Header limpio */}
         <div className="flex items-center justify-between bg-[#2A1E17] px-5 py-3.5 text-[#EFE4D2]">
           <div className="flex items-center gap-3">
@@ -519,7 +530,9 @@ export function TemplatesModal({
             </div>
           </form>
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

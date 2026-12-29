@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback, useMemo } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Search,
   Loader2,
@@ -664,30 +665,36 @@ export function HunterWorkspace({
           {/* Toolbar de vistas + búsqueda + filtros */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#D6C3A8] px-4 py-3">
             <div className="inline-flex rounded-md border border-[#D6C3A8] bg-[#EFE4D2] p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("table")}
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold transition ${
-                  viewMode === "table"
-                    ? "bg-[#2A1E17] text-[#EFE4D2]"
-                    : "text-[#6B5649] hover:text-[#2A1E17]"
-                }`}
-              >
-                <Table2 className="h-3.5 w-3.5" />
-                Tabla
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("kanban")}
-                className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold transition ${
-                  viewMode === "kanban"
-                    ? "bg-[#2A1E17] text-[#EFE4D2]"
-                    : "text-[#6B5649] hover:text-[#2A1E17]"
-                }`}
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Kanban
-              </button>
+              {(
+                [
+                  { key: "table", label: "Tabla", Icon: Table2 },
+                  { key: "kanban", label: "Kanban", Icon: LayoutGrid },
+                ] as const
+              ).map(({ key, label, Icon }) => {
+                const active = viewMode === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setViewMode(key)}
+                    className={`relative inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? "text-[#EFE4D2]"
+                        : "text-[#6B5649] hover:text-[#2A1E17]"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="viewModeActivePill"
+                        transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                        className="absolute inset-0 rounded bg-[#2A1E17]"
+                      />
+                    )}
+                    <Icon className="relative z-10 h-3.5 w-3.5" />
+                    <span className="relative z-10">{label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <div className="flex flex-1 flex-wrap items-center justify-end gap-2">
@@ -1162,31 +1169,40 @@ export function HunterWorkspace({
       />
 
       {/* Toast flotante discreto (sin layout shift, auto-cierre 5s) */}
-      {toast && (
-        <div className="fixed bottom-12 right-5 z-50 flex max-w-sm items-start gap-3 rounded-lg border border-[#3D2C22] bg-[#2A1E17] px-4 py-3 text-[#EFE4D2] shadow-xl">
-          {toast.type === "error" ? (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5A4E]" />
-          ) : (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5A4E]" />
-          )}
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-white">{toast.title}</p>
-            {toast.detail && (
-              <p className="mt-0.5 text-[11px] text-[#EFE4D2]/75">
-                {toast.detail}
-              </p>
-            )}
-          </div>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            aria-label="Cerrar notificación"
-            className="rounded p-0.5 text-[#EFE4D2]/55 transition hover:text-white"
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            key="workspace-toast"
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed bottom-12 right-5 z-50 flex max-w-sm items-start gap-3 rounded-lg border border-[#3D2C22] bg-[#2A1E17] px-4 py-3 text-[#EFE4D2] shadow-xl"
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+            {toast.type === "error" ? (
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5A4E]" />
+            ) : (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5A4E]" />
+            )}
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-semibold text-white">{toast.title}</p>
+              {toast.detail && (
+                <p className="mt-0.5 text-[11px] text-[#EFE4D2]/75">
+                  {toast.detail}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              aria-label="Cerrar notificación"
+              className="rounded p-0.5 text-[#EFE4D2]/55 transition hover:text-white"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
