@@ -15,6 +15,10 @@ import {
   AlertCircle,
   History,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Smartphone,
+  ScanSearch,
 } from "lucide-react";
 import type { Campaign, Lead, WebsiteStatus } from "@/types/lead";
 
@@ -62,18 +66,17 @@ export function HunterWorkspace({
   );
 
   const [isHunting, setIsHunting] = useState(false);
+  const [isBatchAuditing, setIsBatchAuditing] = useState(false);
+  const [auditingLeadId, setAuditingLeadId] = useState<string | null>(null);
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [lastHuntStats, setLastHuntStats] = useState<{
-    sourceUsed: string;
-    totalFound: number;
-    totalSaved: number;
-    duplicatesSkipped: number;
-  } | null>(null);
+  const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
   const [leads, setLeads] = useState<Lead[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [websiteFilter, setWebsiteFilter] = useState<string>("ALL");
+  const [onlyWithEmail, setOnlyWithEmail] = useState(false);
+  const [onlyWithWhatsApp, setOnlyWithWhatsApp] = useState(false);
 
   const fetchWorkspaceData = useCallback(async () => {
     setIsLoadingData(true);
@@ -82,6 +85,8 @@ export function HunterWorkspace({
       if (websiteFilter !== "ALL") {
         params.set("websiteStatus", websiteFilter);
       }
+      if (onlyWithEmail) params.set("hasEmail", "true");
+      if (onlyWithWhatsApp) params.set("hasWhatsApp", "true");
 
       const [leadsRes, campaignsRes] = await Promise.all([
         fetch(`/api/leads?${params.toString()}`),
@@ -98,7 +103,7 @@ export function HunterWorkspace({
     } finally {
       setIsLoadingData(false);
     }
-  }, [websiteFilter]);
+  }, [websiteFilter, onlyWithEmail, onlyWithWhatsApp]);
 
   useEffect(() => {
     fetchWorkspaceData();
@@ -107,7 +112,7 @@ export function HunterWorkspace({
   async function handleHunt(e: React.FormEvent) {
     e.preventDefault();
     setErrorMsg(null);
-    setLastHuntStats(null);
+    setStatusBanner(null);
     setIsHunting(true);
 
     try {
@@ -129,7 +134,10 @@ export function HunterWorkspace({
         return;
       }
 
-      setLastHuntStats(data.stats);
+      const { sourceUsed, totalFound, totalSaved, duplicatesSkipped } = data.stats;
+      setStatusBanner(
+        `Búsqueda completada (${sourceUsed === "demo" ? "Modo Demo" : "Google Places"}): ${totalFound} encontrados • ${totalSaved} nuevos guardados • ${duplicatesSkipped} duplicados omitidos.`
+      );
       await fetchWorkspaceData();
     } catch {
       setErrorMsg("Error de red al ejecutar la búsqueda.");
@@ -138,10 +146,64 @@ export function HunterWorkspace({
     }
   }
 
-  const noWebsiteCount = leads.filter(
-    (l) => l.website_status === "NO_WEBSITE" || l.website_status === "SOCIAL_ONLY"
+  async function handleBatchAudit() {
+    setErrorMsg(null);
+    setStatusBanner(null);
+    setIsBatchAuditing(true);
+
+    try {
+      const res = await fetch("/api/leads/audit-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ limit: 12 }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Error durante la auditoría masiva.");
+        return;
+      }
+
+      setStatusBanner(
+        `Auditoría completada: ${data.auditedCount} leads analizados • ${data.emailsFound} emails nuevos descubiertos • Scores recalculados.`
+      );
+      await fetchWorkspaceData();
+    } catch {
+      setErrorMsg("Error de red al auditar leads.");
+    } finally {
+      setIsBatchAuditing(false);
+    }
+  }
+
+  async function handleSingleAudit(leadId: string) {
+    setErrorMsg(null);
+    setAuditingLeadId(leadId);
+    try {
+      const res = await fetch(`/api/leads/${leadId}/audit`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setErrorMsg(data.error || "Error al auditar el lead.");
+        return;
+      }
+      setLeads((prev) =>
+        prev.map((l) => (l.id === leadId ? (data.lead as Lead) : l))
+      );
+    } catch {
+      setErrorMsg("Error de red al auditar el lead.");
+    } finally {
+      setAuditingLeadId(null);
+    }
+  }
+
+  const opportunityCount = leads.filter(
+    (l) =>
+      l.website_status === "NO_WEBSITE" ||
+      l.website_status === "SOCIAL_ONLY" ||
+      l.website_status === "BROKEN_OR_OUTDATED"
   ).length;
   const whatsappCount = leads.filter((l) => l.has_whatsapp).length;
+  const emailCount = leads.filter((l) => Boolean(l.email)).length;
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
@@ -157,7 +219,7 @@ export function HunterWorkspace({
                 LeadHunter
               </h1>
               <p className="text-xs text-zinc-400">
-                Prospección de clientes para agencia web
+                Prospección y auditoría para agencia web
               </p>
             </div>
           </div>
@@ -183,37 +245,60 @@ export function HunterWorkspace({
 
       <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
         {/* KPIs rápidos */}
-        <section className="grid gap-4 sm:grid-cols-3">
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-            <p className="text-xs font-medium text-zinc-400">Total Leads Captados</p>
+            <p className="text-xs font-medium text-zinc-400">Total Leads</p>
             <p className="mt-1 text-2xl font-bold text-white">{leads.length}</p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
             <p className="text-xs font-medium text-zinc-400">
-              Oportunidades (Sin Web / Solo Redes)
+              Oportunidades Web
             </p>
             <p className="mt-1 text-2xl font-bold text-emerald-400">
-              {noWebsiteCount}
+              {opportunityCount}
             </p>
           </div>
           <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
-            <p className="text-xs font-medium text-zinc-400">Con WhatsApp Listo</p>
+            <p className="text-xs font-medium text-zinc-400">Con WhatsApp</p>
             <p className="mt-1 text-2xl font-bold text-sky-400">{whatsappCount}</p>
+          </div>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900/50 p-4">
+            <p className="text-xs font-medium text-zinc-400">Emails Extraídos</p>
+            <p className="mt-1 text-2xl font-bold text-violet-400">{emailCount}</p>
           </div>
         </section>
 
         {/* Formulario Hunter */}
         <section className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-base font-semibold text-white">
                 Nueva Búsqueda de Clientes (Hunter)
               </h2>
               <p className="text-xs text-zinc-400">
-                Busca negocios por rubro y ciudad. El sistema deduplica automáticamente
-                y clasifica su presencia web.
+                Busca negocios por rubro y ciudad, deduplica automáticamente y
+                audita su presencia web.
               </p>
             </div>
+
+            <button
+              type="button"
+              onClick={handleBatchAudit}
+              disabled={isBatchAuditing || leads.length === 0}
+              className="inline-flex items-center gap-2 rounded-lg border border-violet-500/40 bg-violet-500/15 px-3.5 py-2 text-xs font-semibold text-violet-300 transition hover:bg-violet-500/25 disabled:opacity-50"
+            >
+              {isBatchAuditing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Auditando y buscando emails...
+                </>
+              ) : (
+                <>
+                  <ScanSearch className="h-4 w-4" />
+                  Auditar Webs + Buscar Emails
+                </>
+              )}
+            </button>
           </div>
 
           <form onSubmit={handleHunt} className="grid gap-4 md:grid-cols-12">
@@ -334,19 +419,10 @@ export function HunterWorkspace({
             </div>
           )}
 
-          {lastHuntStats && (
-            <div className="mt-4 flex flex-wrap items-center gap-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
+          {statusBanner && (
+            <div className="mt-4 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-300">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
-              <span>
-                Búsqueda completada ({lastHuntStats.sourceUsed === "demo" ? "Modo Demo" : "Google Places"}):
-              </span>
-              <strong>{lastHuntStats.totalFound} encontrados</strong>
-              <span>•</span>
-              <strong>{lastHuntStats.totalSaved} nuevos guardados</strong>
-              <span>•</span>
-              <span className="text-emerald-200/80">
-                {lastHuntStats.duplicatesSkipped} duplicados omitidos
-              </span>
+              <span>{statusBanner}</span>
             </div>
           )}
         </section>
@@ -357,7 +433,7 @@ export function HunterWorkspace({
             <div className="flex flex-wrap items-center gap-2">
               {[
                 { key: "ALL", label: "Todos" },
-                { key: "OPPORTUNITY", label: "🔥 Oportunidades (Sin Web / Redes)" },
+                { key: "OPPORTUNITY", label: "Oportunidades (Sin Web / Redes / Rota)" },
                 { key: "NO_WEBSITE", label: "Sin Web (0%)" },
                 { key: "SOCIAL_ONLY", label: "Solo Redes" },
                 { key: "BROKEN_OR_OUTDATED", label: "Web Deficiente" },
@@ -374,6 +450,32 @@ export function HunterWorkspace({
                   {f.label}
                 </button>
               ))}
+
+              <span className="mx-1 h-4 w-px bg-zinc-800" />
+
+              <button
+                onClick={() => setOnlyWithWhatsApp((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                  onlyWithWhatsApp
+                    ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                    : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <MessageCircle className="h-3.5 w-3.5" />
+                Con WhatsApp
+              </button>
+
+              <button
+                onClick={() => setOnlyWithEmail((v) => !v)}
+                className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                  onlyWithEmail
+                    ? "border-violet-500/40 bg-violet-500/15 text-violet-300"
+                    : "border-zinc-700 bg-zinc-900 text-zinc-400 hover:text-zinc-200"
+                }`}
+              >
+                <Mail className="h-3.5 w-3.5" />
+                Con Email
+              </button>
             </div>
 
             <button
@@ -406,14 +508,16 @@ export function HunterWorkspace({
                   <tr>
                     <th className="px-4 py-3">Score</th>
                     <th className="px-4 py-3">Negocio</th>
-                    <th className="px-4 py-3">Estado Web</th>
-                    <th className="px-4 py-3">Contacto</th>
+                    <th className="px-4 py-3">Auditoría Web</th>
+                    <th className="px-4 py-3">WhatsApp y Email</th>
                     <th className="px-4 py-3">Google</th>
+                    <th className="px-4 py-3 text-right">Acción</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-zinc-800/70">
                   {leads.map((lead) => {
                     const statusMeta = WEBSITE_STATUS_META[lead.website_status];
+                    const isRowAuditing = auditingLeadId === lead.id;
                     return (
                       <tr
                         key={lead.id}
@@ -444,16 +548,37 @@ export function HunterWorkspace({
                           </div>
                         </td>
                         <td className="px-4 py-3">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
-                          >
-                            <Globe className="h-3 w-3" />
-                            {statusMeta.label}
-                          </span>
-                          {lead.website_url && (
-                            <div className="mt-1 max-w-[220px] truncate text-xs text-zinc-500">
-                              {lead.website_url}
-                            </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${statusMeta.badgeClass}`}
+                            >
+                              <Globe className="h-3 w-3" />
+                              {statusMeta.label}
+                            </span>
+
+                            {lead.has_ssl === false && lead.website_url && (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-medium text-red-300">
+                                <ShieldAlert className="h-3 w-3" />
+                                Sin SSL
+                              </span>
+                            )}
+                            {lead.has_ssl === true && (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] text-emerald-400">
+                                <ShieldCheck className="h-3 w-3" />
+                                SSL
+                              </span>
+                            )}
+                            {lead.is_mobile_friendly === false && lead.website_url && (
+                              <span className="inline-flex items-center gap-0.5 rounded bg-orange-500/15 px-1.5 py-0.5 text-[10px] font-medium text-orange-300">
+                                <Smartphone className="h-3 w-3" />
+                                No Mobile
+                              </span>
+                            )}
+                          </div>
+                          {lead.audit_notes && (
+                            <p className="mt-1 max-w-[260px] truncate text-xs text-zinc-400" title={lead.audit_notes}>
+                              {lead.audit_notes}
+                            </p>
                           )}
                         </td>
                         <td className="px-4 py-3">
@@ -472,14 +597,15 @@ export function HunterWorkspace({
                               <span className="text-zinc-500">Sin teléfono</span>
                             )}
                             {lead.email ? (
-                              <span className="inline-flex items-center gap-1.5 text-sky-300">
+                              <a
+                                href={`mailto:${lead.email}`}
+                                className="inline-flex w-fit items-center gap-1.5 text-violet-300 hover:underline"
+                              >
                                 <Mail className="h-3.5 w-3.5" />
                                 {lead.email}
-                              </span>
+                              </a>
                             ) : (
-                              <span className="text-zinc-500">
-                                Email pendiente (Fase 3)
-                              </span>
+                              <span className="text-zinc-500">Sin email detectado</span>
                             )}
                           </div>
                         </td>
@@ -497,6 +623,22 @@ export function HunterWorkspace({
                           ) : (
                             <span className="text-zinc-500">—</span>
                           )}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleSingleAudit(lead.id)}
+                            disabled={isRowAuditing}
+                            title="Auditar web y buscar email"
+                            className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2.5 py-1 text-xs text-zinc-300 transition hover:border-violet-500/50 hover:text-violet-300 disabled:opacity-50"
+                          >
+                            {isRowAuditing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <ScanSearch className="h-3.5 w-3.5" />
+                            )}
+                            Auditar
+                          </button>
                         </td>
                       </tr>
                     );
